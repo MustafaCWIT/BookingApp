@@ -192,6 +192,17 @@ const ExportScreen = () => {
     return sqlContent;
   };
 
+  const generateCombinedFile = () => {
+    const csvContent = generateCSV();
+    const sqlContent = generateSQL();
+    
+    // Combine CSV and SQL with a clear separator
+    const separator = '\n\n' + '='.repeat(80) + '\n';
+    const sqlHeader = 'SQL INSERT QUERIES\n' + '='.repeat(80) + '\n\n';
+    
+    return csvContent + separator + sqlHeader + sqlContent;
+  };
+
   const handleExport = async () => {
     if (orders.length === 0) {
       Alert.alert('No Orders', 'There are no orders to export.');
@@ -202,39 +213,23 @@ const ExportScreen = () => {
     setExportSuccess(false);
 
     try {
-      const csvContent = generateCSV();
-      const sqlContent = generateSQL();
+      const combinedContent = generateCombinedFile();
       const baseFileName = `Orders_${salesmanId || 'USER'}_${getShortDate(selectedDate).replace(/\s/g, '_')}`;
-      const csvFileName = `${baseFileName}.csv`;
-      const sqlFileName = `${baseFileName}.sql`;
+      const fileName = `${baseFileName}.csv`;
       
       // Handle different platforms
       if (Platform.OS === 'web') {
-        // Web: Use blob download for both files
+        // Web: Use blob download
         if (typeof window !== 'undefined' && window.document) {
-          // Download CSV
-          const csvBlob = new Blob([csvContent], { type: 'text/csv' });
-          const csvUrl = URL.createObjectURL(csvBlob);
-          const csvLink = window.document.createElement('a');
-          csvLink.href = csvUrl;
-          csvLink.download = csvFileName;
-          window.document.body.appendChild(csvLink);
-          csvLink.click();
-          window.document.body.removeChild(csvLink);
-          URL.revokeObjectURL(csvUrl);
-          
-          // Download SQL after a short delay
-          setTimeout(() => {
-            const sqlBlob = new Blob([sqlContent], { type: 'text/plain' });
-            const sqlUrl = URL.createObjectURL(sqlBlob);
-            const sqlLink = window.document.createElement('a');
-            sqlLink.href = sqlUrl;
-            sqlLink.download = sqlFileName;
-            window.document.body.appendChild(sqlLink);
-            sqlLink.click();
-            window.document.body.removeChild(sqlLink);
-            URL.revokeObjectURL(sqlUrl);
-          }, 500);
+          const blob = new Blob([combinedContent], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const link = window.document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          window.document.body.appendChild(link);
+          link.click();
+          window.document.body.removeChild(link);
+          URL.revokeObjectURL(url);
           
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
@@ -242,81 +237,57 @@ const ExportScreen = () => {
         }
       }
 
-      // Mobile: Use FileSystem API (legacy) to save both files
+      // Mobile: Use FileSystem API (legacy) to save file
       const docDir = FileSystem.documentDirectory;
-      const csvFileUri = docDir ? `${docDir}${csvFileName}` : csvFileName;
-      const sqlFileUri = docDir ? `${docDir}${sqlFileName}` : sqlFileName;
+      const fileUri = docDir ? `${docDir}${fileName}` : fileName;
 
-      console.log('Writing CSV file to:', csvFileUri);
-      console.log('Writing SQL file to:', sqlFileUri);
-      console.log('SQL content length:', sqlContent.length);
-      console.log('SQL content preview:', sqlContent.substring(0, 200));
+      console.log('Writing combined file to:', fileUri);
+      console.log('Combined content length:', combinedContent.length);
       
-      // Write CSV file
-      await FileSystem.writeAsStringAsync(csvFileUri, csvContent, {
+      // Write combined file
+      await FileSystem.writeAsStringAsync(fileUri, combinedContent, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-      console.log('CSV file written successfully');
+      console.log('Combined file written successfully');
       
-      // Write SQL file
-      await FileSystem.writeAsStringAsync(sqlFileUri, sqlContent, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-      console.log('SQL file written successfully');
-      
-      // Verify SQL file was written by reading it back
-      const verifySQL = await FileSystem.readAsStringAsync(sqlFileUri);
-      console.log('SQL file verification - length:', verifySQL.length);
-      if (verifySQL.length === 0) {
-        console.error('ERROR: SQL file is empty!');
-        Alert.alert('Warning', 'SQL file was created but appears to be empty. Please check the export.');
+      // Verify file was written by reading it back
+      const verifyFile = await FileSystem.readAsStringAsync(fileUri);
+      console.log('File verification - length:', verifyFile.length);
+      if (verifyFile.length === 0) {
+        console.error('ERROR: File is empty!');
+        Alert.alert('Warning', 'File was created but appears to be empty. Please check the export.');
       }
 
-      // Try to share both files
+      // Try to share the file
       try {
         const canShare = await Sharing.isAvailableAsync();
         
         if (canShare) {
-          // Share CSV file first
-          console.log('Sharing CSV file...');
-          await Sharing.shareAsync(csvFileUri, {
+          console.log('Sharing combined file...');
+          await Sharing.shareAsync(fileUri, {
             mimeType: 'text/csv',
-            dialogTitle: 'Share CSV File',
+            dialogTitle: 'Share Orders Export',
             UTI: 'public.comma-separated-values-text',
           });
-          console.log('CSV file shared successfully');
-          
-          // Wait before sharing SQL file to allow user to complete first share
-          console.log('Waiting before sharing SQL file...');
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          
-          // Share SQL file
-          console.log('Sharing SQL file...');
-          await Sharing.shareAsync(sqlFileUri, {
-            mimeType: 'text/plain',
-            dialogTitle: 'Share SQL File',
-            UTI: 'public.sql',
-          });
-          console.log('SQL file shared successfully');
+          console.log('File shared successfully');
           
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
         } else {
-          // On platforms without sharing, show success message with file paths
+          // On platforms without sharing, show success message with file path
           Alert.alert(
             'Export Ready', 
-            `Files saved:\n\nCSV: ${csvFileName}\nSQL: ${sqlFileName}\n\nLocation: ${docDir}\n\nYou can find them in your device's file system.`
+            `File saved:\n\n${fileName}\n\nLocation: ${docDir}\n\nYou can find it in your device's file system.`
           );
+          setExportSuccess(true);
+          setTimeout(() => setExportSuccess(false), 3000);
         }
-        
-        setExportSuccess(true);
-        setTimeout(() => setExportSuccess(false), 3000);
       } catch (shareError) {
-        // Sharing failed but files were written
+        // Sharing failed but file was written
         console.warn('Sharing failed:', shareError);
         Alert.alert(
           'Export Complete', 
-          `Files saved successfully!\n\nCSV: ${csvFileName}\nSQL: ${sqlFileName}\n\nLocation: ${docDir}\n\nBoth files are saved in your device's file system.`
+          `File saved successfully!\n\n${fileName}\n\nLocation: ${docDir}\n\nThe file is saved in your device's file system.`
         );
         setExportSuccess(true);
         setTimeout(() => setExportSuccess(false), 3000);
@@ -529,7 +500,7 @@ const ExportScreen = () => {
                 <Ionicons name="download-outline" size={24} color="#fff" />
                 <View style={styles.exportBtnTextContainer}>
                   <Text style={styles.exportBtnTitle}>Export Today's Orders</Text>
-                  <Text style={styles.exportBtnSubtitle}>Download CSV & SQL files</Text>
+                  <Text style={styles.exportBtnSubtitle}>Download CSV with SQL queries</Text>
                 </View>
                 <Ionicons name="share-outline" size={22} color="#fff" />
               </>

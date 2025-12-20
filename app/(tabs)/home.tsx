@@ -489,7 +489,7 @@ export default function HomeScreen() {
                 </ScrollView>
 
                 {/* Total - Always Visible at Bottom */}
-                <View style={styles.modalTotalSection}>
+                <View style={[styles.modalTotalSection, { paddingBottom: insets.bottom + 16 }]}>
                   <Text style={styles.modalTotalLabel}>Total Amount</Text>
                   <Text style={styles.modalTotalValue}>{formatCurrency(selectedOrder.totalAmount)}</Text>
                 </View>
@@ -507,10 +507,12 @@ export default function HomeScreen() {
         onRequestClose={() => {
           setCartModalVisible(false);
           setEditingOrderId(null);
+          clearCart();
+          setSelectedStore(null);
         }}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 20 }]}>
+          <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>Edit Order</Text>
@@ -521,6 +523,8 @@ export default function HomeScreen() {
               <TouchableOpacity onPress={() => {
                 setCartModalVisible(false);
                 setEditingOrderId(null);
+                clearCart();
+                setSelectedStore(null);
               }}>
                 <Ionicons name="close" size={24} color="#666" />
               </TouchableOpacity>
@@ -532,7 +536,7 @@ export default function HomeScreen() {
                 <Text style={styles.emptyText}>Cart is empty</Text>
               </View>
             ) : (
-              <>
+              <View style={styles.modalContentWrapper}>
                 <FlatList
                   data={cart}
                   keyExtractor={(item) => item.product.id}
@@ -573,7 +577,7 @@ export default function HomeScreen() {
                   )}
                 />
 
-                <View style={styles.cartFooter}>
+                <View style={[styles.cartFooter, { paddingBottom: insets.bottom + 16 }]}>
                   <View style={styles.cartTotalRow}>
                     <Text style={styles.cartTotalLabel}>Total:</Text>
                     <Text style={styles.cartTotalValue}>{formatCurrency(getCartTotal())}</Text>
@@ -591,7 +595,7 @@ export default function HomeScreen() {
                     </LinearGradient>
                   </TouchableOpacity>
                 </View>
-              </>
+              </View>
             )}
           </View>
         </View>
@@ -940,7 +944,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    height: '95%',
+    height: '90%',
     paddingTop: 20,
     display: 'flex',
     flexDirection: 'column',
@@ -1043,7 +1047,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: 16,
-    paddingBottom: 20,
     paddingHorizontal: 20,
     borderTopWidth: 2,
     borderTopColor: '#e8ecf4',
@@ -1073,15 +1076,16 @@ const styles = StyleSheet.create({
     minHeight: 0,
   },
   modalScrollContent: {
-    paddingBottom: 16,
+    paddingBottom: 8,
     flexGrow: 1,
   },
   // Cart Modal Styles
   cartList: {
-    maxHeight: 400,
+    flex: 1,
   },
   cartListContent: {
     paddingHorizontal: 20,
+    paddingBottom: 8,
   },
   cartItem: {
     flexDirection: 'row',
@@ -1154,6 +1158,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 2,
     borderTopColor: '#e8ecf4',
     marginTop: 8,
+    flexShrink: 0,
+    backgroundColor: '#fff',
   },
   cartTotalRow: {
     flexDirection: 'row',

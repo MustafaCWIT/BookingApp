@@ -394,7 +394,12 @@ export default function HomeScreen() {
       <TouchableOpacity 
         style={styles.fab} 
         activeOpacity={0.8}
-        onPress={() => router.push('/(tabs)/products')}
+        onPress={() => {
+          // Clear cart and selected store before navigating to products screen
+          clearCart();
+          setSelectedStore(null);
+          router.push('/(tabs)/products');
+        }}
       >
         <LinearGradient colors={['#1a73e8', '#0d47a1']} style={styles.fabGradient}>
           <Ionicons name="add" size={28} color="#fff" />
@@ -409,7 +414,7 @@ export default function HomeScreen() {
         onRequestClose={() => setViewModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 20 }]}>
+          <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Order Details</Text>
               <TouchableOpacity onPress={() => setViewModalVisible(false)}>
@@ -418,71 +423,77 @@ export default function HomeScreen() {
             </View>
 
             {selectedOrder && (
-              <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
-                {/* Store Info */}
-                <View style={styles.modalSection}>
-                  <View style={styles.modalSectionHeader}>
-                    <Ionicons name="storefront" size={20} color="#1a73e8" />
-                    <Text style={styles.modalSectionTitle}>Store Information</Text>
-                  </View>
-                  <Text style={styles.modalText}>{selectedOrder.storeName}</Text>
-                  <Text style={styles.modalSubtext}>{selectedOrder.storeAddress}</Text>
-                </View>
-
-                {/* Order Info */}
-                <View style={styles.modalSection}>
-                  <View style={styles.modalSectionHeader}>
-                    <Ionicons name="information-circle" size={20} color="#1a73e8" />
-                    <Text style={styles.modalSectionTitle}>Order Information</Text>
-                  </View>
-                  <View style={styles.modalRow}>
-                    <Text style={styles.modalLabel}>Order ID:</Text>
-                    <Text style={styles.modalValue}>{selectedOrder.id}</Text>
-                  </View>
-                  <View style={styles.modalRow}>
-                    <Text style={styles.modalLabel}>Date:</Text>
-                    <Text style={styles.modalValue}>{selectedOrder.date}</Text>
-                  </View>
-                  <View style={styles.modalRow}>
-                    <Text style={styles.modalLabel}>Time:</Text>
-                    <Text style={styles.modalValue}>{selectedOrder.time}</Text>
-                  </View>
-                  <View style={styles.modalRow}>
-                    <Text style={styles.modalLabel}>Status:</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
-                      <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
-                        {statusConfig[selectedOrder.status].label}
-                      </Text>
+              <View style={styles.modalContentWrapper}>
+                <ScrollView 
+                  style={styles.modalScrollView}
+                  contentContainerStyle={styles.modalScrollContent}
+                  showsVerticalScrollIndicator={true}
+                >
+                  {/* Store Info */}
+                  <View style={styles.modalSection}>
+                    <View style={styles.modalSectionHeader}>
+                      <Ionicons name="storefront" size={20} color="#1a73e8" />
+                      <Text style={styles.modalSectionTitle}>Store Information</Text>
                     </View>
+                    <Text style={styles.modalText}>{selectedOrder.storeName}</Text>
+                    <Text style={styles.modalSubtext}>{selectedOrder.storeAddress}</Text>
                   </View>
-                </View>
 
-                {/* Order Items */}
-                <View style={styles.modalSection}>
-                  <View style={styles.modalSectionHeader}>
-                    <Ionicons name="cube" size={20} color="#1a73e8" />
-                    <Text style={styles.modalSectionTitle}>Order Items ({selectedOrder.items.length})</Text>
-                  </View>
-                  {selectedOrder.items.map((item, index) => (
-                    <View key={index} style={styles.modalItemRow}>
-                      <View style={styles.modalItemLeft}>
-                        <Text style={styles.modalItemName}>{item.productName}</Text>
-                        <Text style={styles.modalItemCode}>{item.productCode}</Text>
-                      </View>
-                      <View style={styles.modalItemRight}>
-                        <Text style={styles.modalItemQty}>{item.quantity} × {formatCurrency(item.price)}</Text>
-                        <Text style={styles.modalItemTotal}>{formatCurrency(item.lineTotal)}</Text>
+                  {/* Order Info */}
+                  <View style={styles.modalSection}>
+                    <View style={styles.modalSectionHeader}>
+                      <Ionicons name="information-circle" size={20} color="#1a73e8" />
+                      <Text style={styles.modalSectionTitle}>Order Information</Text>
+                    </View>
+                    <View style={styles.modalRow}>
+                      <Text style={styles.modalLabel}>Order ID:</Text>
+                      <Text style={styles.modalValue}>{selectedOrder.id}</Text>
+                    </View>
+                    <View style={styles.modalRow}>
+                      <Text style={styles.modalLabel}>Date:</Text>
+                      <Text style={styles.modalValue}>{selectedOrder.date}</Text>
+                    </View>
+                    <View style={styles.modalRow}>
+                      <Text style={styles.modalLabel}>Time:</Text>
+                      <Text style={styles.modalValue}>{selectedOrder.time}</Text>
+                    </View>
+                    <View style={styles.modalRow}>
+                      <Text style={styles.modalLabel}>Status:</Text>
+                      <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
+                        <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
+                          {statusConfig[selectedOrder.status].label}
+                        </Text>
                       </View>
                     </View>
-                  ))}
-                </View>
+                  </View>
 
-                {/* Total */}
+                  {/* Order Items */}
+                  <View style={styles.modalSection}>
+                    <View style={styles.modalSectionHeader}>
+                      <Ionicons name="cube" size={20} color="#1a73e8" />
+                      <Text style={styles.modalSectionTitle}>Order Items ({selectedOrder.items.length})</Text>
+                    </View>
+                    {selectedOrder.items.map((item, index) => (
+                      <View key={index} style={styles.modalItemRow}>
+                        <View style={styles.modalItemLeft}>
+                          <Text style={styles.modalItemName}>{item.productName}</Text>
+                          <Text style={styles.modalItemCode}>{item.productCode}</Text>
+                        </View>
+                        <View style={styles.modalItemRight}>
+                          <Text style={styles.modalItemQty}>{item.quantity} × {formatCurrency(item.price)}</Text>
+                          <Text style={styles.modalItemTotal}>{formatCurrency(item.lineTotal)}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+
+                {/* Total - Always Visible at Bottom */}
                 <View style={styles.modalTotalSection}>
                   <Text style={styles.modalTotalLabel}>Total Amount</Text>
                   <Text style={styles.modalTotalValue}>{formatCurrency(selectedOrder.totalAmount)}</Text>
                 </View>
-              </ScrollView>
+              </View>
             )}
           </View>
         </View>
@@ -929,8 +940,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '90%',
+    height: '95%',
     paddingTop: 20,
+    display: 'flex',
+    flexDirection: 'column',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -952,6 +965,7 @@ const styles = StyleSheet.create({
   },
   modalSection: {
     marginBottom: 24,
+    flexShrink: 0,
   },
   modalSectionHeader: {
     flexDirection: 'row',
@@ -1029,10 +1043,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingTop: 16,
-    paddingBottom: 8,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
     borderTopWidth: 2,
     borderTopColor: '#e8ecf4',
     marginTop: 8,
+    flexShrink: 0,
+    backgroundColor: '#fff',
   },
   modalTotalLabel: {
     fontSize: 18,
@@ -1043,6 +1060,21 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#1a73e8',
+    paddingLeft: 8,
+  },
+  modalContentWrapper: {
+    flex: 1,
+    paddingTop: 20,
+    minHeight: 0,
+  },
+  modalScrollView: {
+    flex: 1,
+    paddingHorizontal: 20,
+    minHeight: 0,
+  },
+  modalScrollContent: {
+    paddingBottom: 16,
+    flexGrow: 1,
   },
   // Cart Modal Styles
   cartList: {

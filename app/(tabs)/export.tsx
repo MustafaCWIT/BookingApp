@@ -9,103 +9,24 @@ import {
   Alert,
   ActivityIndicator,
   Dimensions,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import { useAuth } from '../../contexts/AuthContext';
+import { useOrders, Order } from '../../contexts/OrdersContext';
 
 const { width } = Dimensions.get('window');
 
-interface OrderItem {
-  productName: string;
-  productCode: string;
-  price: number;
-  quantity: number;
-  lineTotal: number;
-}
+// Order and OrderItem are imported from OrdersContext
 
-interface Order {
-  id: string;
-  storeName: string;
-  storeAddress: string;
-  items: OrderItem[];
-  storeTotal: number;
-  date: string;
-  time: string;
-  status: 'draft' | 'pending' | 'approved';
-}
-
-// Sample data - replace with actual data from your storage
-const sampleOrders: Order[] = [
-  {
-    id: '1',
-    storeName: 'Al-Madina Store',
-    storeAddress: 'Main Market, Lahore',
-    items: [
-      { productName: 'Nestle Milk Pack', productCode: 'NMP-001', price: 250, quantity: 10, lineTotal: 2500 },
-      { productName: 'Tapal Danedar Tea', productCode: 'TDT-002', price: 680, quantity: 5, lineTotal: 3400 },
-      { productName: 'National Salt 800g', productCode: 'NST-004', price: 85, quantity: 20, lineTotal: 1700 },
-    ],
-    storeTotal: 7600,
-    date: '20 Dec 2024',
-    time: '09:30 AM',
-    status: 'approved',
-  },
-  {
-    id: '2',
-    storeName: 'City Mart',
-    storeAddress: 'DHA Phase 5',
-    items: [
-      { productName: 'Dalda Cooking Oil 5L', productCode: 'DCO-003', price: 2850, quantity: 3, lineTotal: 8550 },
-      { productName: 'Surf Excel 1kg', productCode: 'SEX-006', price: 450, quantity: 8, lineTotal: 3600 },
-    ],
-    storeTotal: 12150,
-    date: '20 Dec 2024',
-    time: '10:45 AM',
-    status: 'approved',
-  },
-  {
-    id: '3',
-    storeName: 'Super Save',
-    storeAddress: 'Gulberg III',
-    items: [
-      { productName: 'Shan Biryani Masala', productCode: 'SBM-005', price: 120, quantity: 15, lineTotal: 1800 },
-      { productName: 'Lux Soap Pack', productCode: 'LSP-007', price: 320, quantity: 10, lineTotal: 3200 },
-      { productName: 'Colgate Toothpaste', productCode: 'CTP-008', price: 180, quantity: 12, lineTotal: 2160 },
-      { productName: 'Sunridge Atta 10kg', productCode: 'SAT-009', price: 1650, quantity: 4, lineTotal: 6600 },
-    ],
-    storeTotal: 13760,
-    date: '20 Dec 2024',
-    time: '12:15 PM',
-    status: 'pending',
-  },
-  {
-    id: '4',
-    storeName: 'Khan Brothers',
-    storeAddress: 'Model Town',
-    items: [
-      { productName: 'Rafhan Custard', productCode: 'RCP-010', price: 280, quantity: 6, lineTotal: 1680 },
-      { productName: 'Nestle Milk Pack', productCode: 'NMP-001', price: 250, quantity: 15, lineTotal: 3750 },
-    ],
-    storeTotal: 5430,
-    date: '20 Dec 2024',
-    time: '02:30 PM',
-    status: 'approved',
-  },
-];
-
-const ExportScreen = ({ 
-  salesmanId = 'SM-001', 
-  salesmanName = 'Ahmed Khan',
-  onBack 
-}: { 
-  salesmanId?: string; 
-  salesmanName?: string;
-  onBack?: () => void;
-}) => {
+const ExportScreen = () => {
   const insets = useSafeAreaInsets();
+  const { salesmanId, salesmanName } = useAuth();
+  const { orders } = useOrders();
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -130,13 +51,13 @@ const ExportScreen = ({
     });
   };
 
-  // Calculate summary stats
-  const totalOrders = sampleOrders.length;
-  const totalStores = new Set(sampleOrders.map(o => o.storeName)).size;
-  const totalItems = sampleOrders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
-  const grandTotal = sampleOrders.reduce((sum, o) => sum + o.storeTotal, 0);
-  const approvedOrders = sampleOrders.filter(o => o.status === 'approved').length;
-  const pendingOrders = sampleOrders.filter(o => o.status === 'pending').length;
+  // Calculate summary stats from orders context
+  const totalOrders = orders.length;
+  const totalStores = new Set(orders.map(o => o.storeName)).size;
+  const totalItems = orders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
+  const grandTotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const approvedOrders = orders.filter(o => o.status === 'approved').length;
+  const pendingOrders = orders.filter(o => o.status === 'pending').length;
 
   const generateCSV = () => {
     const headers = [
@@ -157,11 +78,11 @@ const ExportScreen = ({
 
     const rows: string[] = [];
 
-    sampleOrders.forEach(order => {
+    orders.forEach(order => {
       order.items.forEach((item, index) => {
         rows.push([
-          salesmanId,
-          `"${salesmanName}"`,
+          salesmanId || 'N/A',
+          `"${salesmanName || 'User'}"`,
           `"${order.storeName}"`,
           `"${order.storeAddress}"`,
           `"${item.productName}"`,
@@ -169,7 +90,7 @@ const ExportScreen = ({
           item.price,
           item.quantity,
           item.lineTotal,
-          index === 0 ? order.storeTotal : '',
+          index === 0 ? order.totalAmount : '',
           `"${order.date}"`,
           `"${order.time}"`,
           order.status,
@@ -181,33 +102,79 @@ const ExportScreen = ({
   };
 
   const handleExport = async () => {
+    if (orders.length === 0) {
+      Alert.alert('No Orders', 'There are no orders to export.');
+      return;
+    }
+
     setIsExporting(true);
     setExportSuccess(false);
 
     try {
       const csvContent = generateCSV();
-      const fileName = `Orders_${salesmanId}_${getShortDate(selectedDate).replace(/\s/g, '_')}.csv`;
-      const filePath = `${FileSystem.documentDirectory}${fileName}`;
-
-      await FileSystem.writeAsStringAsync(filePath, csvContent, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-
-      const canShare = await Sharing.isAvailableAsync();
+      const fileName = `Orders_${salesmanId || 'USER'}_${getShortDate(selectedDate).replace(/\s/g, '_')}.csv`;
       
-      if (canShare) {
-        await Sharing.shareAsync(filePath, {
-          mimeType: 'text/csv',
-          dialogTitle: 'Export Orders CSV',
-          UTI: 'public.comma-separated-values-text',
-        });
+      // Handle different platforms
+      if (Platform.OS === 'web') {
+        // Web: Use blob download
+        if (typeof window !== 'undefined' && window.document) {
+          const blob = new Blob([csvContent], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const link = window.document.createElement('a');
+          link.href = url;
+          link.download = fileName;
+          window.document.body.appendChild(link);
+          link.click();
+          window.document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          
+          setExportSuccess(true);
+          setTimeout(() => setExportSuccess(false), 3000);
+          return;
+        }
       }
 
-      setExportSuccess(true);
-      setTimeout(() => setExportSuccess(false), 3000);
+      // Mobile: Use FileSystem API (legacy)
+      const docDir = FileSystem.documentDirectory;
+      const fileUri = docDir ? `${docDir}${fileName}` : fileName;
+
+      console.log('Writing file to:', fileUri);
+      
+      // Write file using legacy API
+      await FileSystem.writeAsStringAsync(fileUri, csvContent, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      console.log('File written successfully');
+
+      // Try to share the file
+      try {
+        const canShare = await Sharing.isAvailableAsync();
+        
+        if (canShare) {
+          await Sharing.shareAsync(fileUri, {
+            mimeType: 'text/csv',
+            dialogTitle: 'Export Orders CSV',
+            UTI: 'public.comma-separated-values-text',
+          });
+          console.log('File shared successfully');
+        } else {
+          // On web or platforms without sharing, show success message
+          Alert.alert('Export Ready', `File saved: ${fileName}\n\nYou can find it in your device's file system.`);
+        }
+        
+        setExportSuccess(true);
+        setTimeout(() => setExportSuccess(false), 3000);
+      } catch (shareError) {
+        // Sharing failed but file was written
+        console.warn('Sharing failed:', shareError);
+        Alert.alert('Export Ready', `File saved: ${fileName}\n\nSharing is not available on this platform.`);
+        setExportSuccess(true);
+        setTimeout(() => setExportSuccess(false), 3000);
+      }
     } catch (error) {
-      Alert.alert('Export Failed', 'Unable to export orders. Please try again.');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('Export error:', error);
+      Alert.alert('Export Failed', `Unable to export orders.\n\nError: ${errorMessage}\n\nPlease try again.`);
     } finally {
       setIsExporting(false);
     }
@@ -281,7 +248,7 @@ const ExportScreen = ({
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>Total</Text>
             <Text style={[styles.summaryValue, styles.totalValue]}>
-              {formatCurrency(item.storeTotal)}
+              {formatCurrency(item.totalAmount)}
             </Text>
           </View>
         </View>
@@ -318,9 +285,7 @@ const ExportScreen = ({
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
+          <View style={{ width: 40 }} />
           <Text style={styles.headerTitle}>Export Orders</Text>
           <View style={{ width: 40 }} />
         </View>
@@ -372,7 +337,7 @@ const ExportScreen = ({
 
       {/* Orders List */}
       <FlatList
-        data={sampleOrders}
+        data={orders}
         renderItem={renderOrderCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.ordersList}
@@ -398,11 +363,11 @@ const ExportScreen = ({
         <TouchableOpacity
           style={styles.exportBtn}
           onPress={handleExport}
-          disabled={isExporting || sampleOrders.length === 0}
+          disabled={isExporting || orders.length === 0}
           activeOpacity={0.8}
         >
           <LinearGradient
-            colors={sampleOrders.length === 0 ? ['#bdbdbd', '#9e9e9e'] : ['#4caf50', '#2e7d32']}
+            colors={orders.length === 0 ? ['#bdbdbd', '#9e9e9e'] : ['#4caf50', '#2e7d32']}
             style={styles.exportBtnGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}

@@ -12,8 +12,12 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../contexts/AuthContext';
+import { useRouter } from 'expo-router';
 
-const LoginScreen = ({ onLogin }: { onLogin?: (salesmanId: string) => void }) => {
+const LoginScreen = () => {
+  const { login } = useAuth();
+  const router = useRouter();
   const [salesmanId, setSalesmanId] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
@@ -43,13 +47,12 @@ const LoginScreen = ({ onLogin }: { onLogin?: (salesmanId: string) => void }) =>
   const handleLogin = () => {
     console.log("Login button pressed, validating...");
     if (validate()) {
-      console.log("Validation passed, calling onLogin callback");
-      // Call the onLogin callback with salesmanId
-      if (onLogin) {
-        onLogin(salesmanId);
-      } else {
-        console.warn("onLogin callback not provided!");
-      }
+      console.log("Validation passed, logging in...");
+      // Get salesman name (in real app, this would come from API)
+      const salesmanName = `Salesman ${salesmanId}`;
+      login(salesmanId.trim(), salesmanName);
+      // Navigate to home screen
+      router.replace("/(tabs)/home");
     } else {
       console.log("Validation failed");
     }

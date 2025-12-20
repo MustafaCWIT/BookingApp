@@ -15,6 +15,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCart, Product, CartItem } from '../../contexts/CartContext';
+import { useOrders } from '../../contexts/OrdersContext';
+import { useRouter } from 'expo-router';
 
 const { width, height } = Dimensions.get('window');
 
@@ -25,20 +28,7 @@ interface Store {
   phone: string;
 }
 
-interface Product {
-  id: string;
-  name: string;
-  code: string;
-  price: number;
-  image: string;
-  category: string;
-  stock: number;
-}
-
-interface CartItem {
-  product: Product;
-  quantity: number;
-}
+// Product and CartItem are imported from CartContext
 
 // Sample data
 const stores: Store[] = [
@@ -67,14 +57,16 @@ const products: Product[] = [
 
 const categories = ['All', 'Dairy', 'Beverages', 'Cooking', 'Spices', 'Home Care', 'Personal Care', 'Grocery', 'Desserts'];
 
-const ProductSelectionScreen = ({ onConfirmOrder }: { onConfirmOrder?: (order: any) => void }) => {
+const ProductSelectionScreen = () => {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { cart, addToCart, removeFromCart, updateCartItem, clearCart, getCartTotal, getCartItemQuantity } = useCart();
+  const { addOrder } = useOrders();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [storeModalVisible, setStoreModalVisible] = useState(false);
   const [storeSearch, setStoreSearch] = useState('');
   const [productSearch, setProductSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [cart, setCart] = useState<CartItem[]>([]);
   const [cartVisible, setCartVisible] = useState(false);
   const cartAnimation = useRef(new Animated.Value(0)).current;
 
@@ -92,27 +84,17 @@ const ProductSelectionScreen = ({ onConfirmOrder }: { onConfirmOrder?: (order: a
 
   const formatCurrency = (amount: number) => `Rs ${amount.toLocaleString()}`;
 
-  const getCartItemQuantity = (productId: string) => {
-    const item = cart.find(i => i.product.id === productId);
-    return item ? item.quantity : 0;
-  };
-
   const updateCart = (product: Product, delta: number) => {
-    setCart(prevCart => {
-      const existingIndex = prevCart.findIndex(i => i.product.id === product.id);
-      if (existingIndex >= 0) {
-        const newQuantity = prevCart[existingIndex].quantity + delta;
-        if (newQuantity <= 0) {
-          return prevCart.filter((_, i) => i !== existingIndex);
-        }
-        const newCart = [...prevCart];
-        newCart[existingIndex] = { ...newCart[existingIndex], quantity: newQuantity };
-        return newCart;
-      } else if (delta > 0) {
-        return [...prevCart, { product, quantity: delta }];
-      }
-      return prevCart;
-    });
+    const currentQuantity = getCartItemQuantity(product.id);
+    const newQuantity = currentQuantity + delta;
+    
+    if (newQuantity <= 0) {
+      removeFromCart(product.id);
+    } else if (currentQuantity === 0 && delta > 0) {
+      addToCart(product, delta);
+    } else {
+      updateCartItem(product.id, newQuantity);
+    }
 
     // Animate cart
     Animated.sequence([
@@ -121,20 +103,36 @@ const ProductSelectionScreen = ({ onConfirmOrder }: { onConfirmOrder?: (order: a
     ]).start();
   };
 
-  const cartTotal = cart.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+  const cartTotal = getCartTotal();
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleConfirmOrder = () => {
     if (selectedStore && cart.length > 0) {
-      const order = {
-        store: selectedStore,
-        items: cart,
-        total: cartTotal,
-        date: new Date().toISOString(),
-      };
-      onConfirmOrder?.(order);
-      setCart([]);
+      // Convert cart items to order items format
+      const orderItems = cart.map(item => ({
+        productName: item.product.name,
+        productCode: item.product.code,
+        price: item.product.price,
+        quantity: item.quantity,
+        lineTotal: item.product.price * item.quantity,
+      }));
+
+      // Add order using OrdersContext
+      addOrder({
+        storeName: selectedStore.name,
+        storeAddress: selectedStore.address,
+        items: orderItems,
+        totalAmount: cartTotal,
+        status: 'draft',
+      });
+
+      // Clear cart and close modal
+      clearCart();
       setCartVisible(false);
+      setSelectedStore(null);
+      
+      // Navigate to home screen
+      router.push('/(tabs)/home');
     }
   };
 

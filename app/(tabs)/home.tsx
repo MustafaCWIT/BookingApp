@@ -11,31 +11,10 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAuth } from '../../contexts/AuthContext';
+import { useOrders, OrderStatus, Order } from '../../contexts/OrdersContext';
 
 const { width } = Dimensions.get('window');
-
-type OrderStatus = 'draft' | 'pending' | 'approved';
-
-interface Order {
-  id: string;
-  storeName: string;
-  storeAddress: string;
-  itemsCount: number;
-  totalAmount: number;
-  status: OrderStatus;
-  date: string;
-  time: string;
-}
-
-// Sample data - replace with actual data
-const sampleOrders: Order[] = [
-  { id: '1', storeName: 'Al-Madina Store', storeAddress: 'Main Market, Lahore', itemsCount: 12, totalAmount: 45600, status: 'draft', date: '20 Dec', time: '09:30 AM' },
-  { id: '2', storeName: 'City Mart', storeAddress: 'DHA Phase 5', itemsCount: 8, totalAmount: 32400, status: 'pending', date: '20 Dec', time: '10:15 AM' },
-  { id: '3', storeName: 'Super Save', storeAddress: 'Gulberg III', itemsCount: 15, totalAmount: 67800, status: 'approved', date: '20 Dec', time: '11:00 AM' },
-  { id: '4', storeName: 'Khan Brothers', storeAddress: 'Model Town', itemsCount: 6, totalAmount: 21500, status: 'pending', date: '20 Dec', time: '11:45 AM' },
-  { id: '5', storeName: 'Quick Shop', storeAddress: 'Johar Town', itemsCount: 10, totalAmount: 38900, status: 'draft', date: '20 Dec', time: '12:30 PM' },
-  { id: '6', storeName: 'Family Mart', storeAddress: 'Bahria Town', itemsCount: 20, totalAmount: 89500, status: 'approved', date: '20 Dec', time: '02:00 PM' },
-];
 
 const statusConfig = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
@@ -43,20 +22,21 @@ const statusConfig = {
   approved: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-circle', label: 'Approved' },
 };
 
-export default function HomeScreen({ salesmanId = 'SM-001', salesmanName = 'Ahmed Khan' }: { salesmanId?: string; salesmanName?: string }) {
+export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const { salesmanId, salesmanName } = useAuth();
+  const { getOrdersByStatus, getOrderStats } = useOrders();
   const [activeTab, setActiveTab] = useState<'all' | OrderStatus>('all');
 
-  const filteredOrders = activeTab === 'all' 
-    ? sampleOrders 
-    : sampleOrders.filter(order => order.status === activeTab);
+  const filteredOrders = getOrdersByStatus(activeTab);
+  const allOrders = getOrdersByStatus('all');
+  const stats = getOrderStats();
 
-  const stats = {
-    draft: sampleOrders.filter(o => o.status === 'draft').length,
-    pending: sampleOrders.filter(o => o.status === 'pending').length,
-    approved: sampleOrders.filter(o => o.status === 'approved').length,
-    total: sampleOrders.reduce((sum, o) => sum + o.totalAmount, 0),
-  };
+  // Convert Order to display format with itemsCount
+  const displayOrders = filteredOrders.map(order => ({
+    ...order,
+    itemsCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+  }));
 
   const formatCurrency = (amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
@@ -78,7 +58,7 @@ export default function HomeScreen({ salesmanId = 'SM-001', salesmanName = 'Ahme
     </LinearGradient>
   );
 
-  const renderOrderCard = ({ item }: { item: Order }) => {
+  const renderOrderCard = ({ item }: { item: Order & { itemsCount: number } }) => {
     const config = statusConfig[item.status];
     return (
       <TouchableOpacity style={styles.orderCard} activeOpacity={0.7}>
@@ -146,7 +126,7 @@ export default function HomeScreen({ salesmanId = 'SM-001', salesmanName = 'Ahme
   };
 
   const tabs = [
-    { key: 'all', label: 'All', count: sampleOrders.length },
+    { key: 'all', label: 'All', count: allOrders.length },
     { key: 'draft', label: 'Draft', count: stats.draft },
     { key: 'pending', label: 'Pending', count: stats.pending },
     { key: 'approved', label: 'Approved', count: stats.approved },
@@ -161,12 +141,12 @@ export default function HomeScreen({ salesmanId = 'SM-001', salesmanName = 'Ahme
         <View style={styles.headerTop}>
           <View style={styles.userInfo}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{salesmanName.charAt(0)}</Text>
+              <Text style={styles.avatarText}>{(salesmanName || 'U').charAt(0)}</Text>
             </View>
             <View>
               <Text style={styles.greeting}>Welcome back,</Text>
-              <Text style={styles.userName}>{salesmanName}</Text>
-              <Text style={styles.userId}>ID: {salesmanId}</Text>
+              <Text style={styles.userName}>{salesmanName || 'User'}</Text>
+              <Text style={styles.userId}>ID: {salesmanId || 'N/A'}</Text>
             </View>
           </View>
           <View style={styles.headerActions}>
@@ -225,7 +205,7 @@ export default function HomeScreen({ salesmanId = 'SM-001', salesmanName = 'Ahme
 
       {/* Orders List */}
       <FlatList
-        data={filteredOrders}
+        data={displayOrders}
         renderItem={renderOrderCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.ordersList}

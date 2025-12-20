@@ -101,6 +101,97 @@ const ExportScreen = () => {
     return `${headers}\n${rows.join('\n')}`;
   };
 
+  const generateSQL = () => {
+    const sqlStatements: string[] = [];
+    
+    // Add header comment
+    sqlStatements.push('-- SQL INSERT Statements for Orders Export');
+    sqlStatements.push(`-- Generated on: ${new Date().toISOString()}`);
+    sqlStatements.push(`-- Salesman ID: ${salesmanId || 'N/A'}`);
+    sqlStatements.push(`-- Salesman Name: ${salesmanName || 'User'}`);
+    sqlStatements.push(`-- Total Orders: ${orders.length}`);
+    sqlStatements.push('');
+    
+    if (orders.length === 0) {
+      sqlStatements.push('-- No orders to export');
+      return sqlStatements.join('\n');
+    }
+    
+    // Generate INSERT statements for orders table
+    sqlStatements.push('-- ============================================');
+    sqlStatements.push('-- ORDERS TABLE');
+    sqlStatements.push('-- ============================================');
+    sqlStatements.push('-- Table: orders');
+    sqlStatements.push('-- Columns: id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status');
+    sqlStatements.push('');
+    
+    orders.forEach(order => {
+      const orderDate = order.date.replace(/\s/g, ' ');
+      const orderTime = order.time;
+      const status = order.status;
+      
+      sqlStatements.push(
+        `INSERT INTO orders (id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status) VALUES (` +
+        `'${order.id}', ` +
+        `'${salesmanId || 'N/A'}', ` +
+        `'${(salesmanName || 'User').replace(/'/g, "''")}', ` +
+        `'${order.storeName.replace(/'/g, "''")}', ` +
+        `'${order.storeAddress.replace(/'/g, "''")}', ` +
+        `${order.totalAmount}, ` +
+        `'${orderDate}', ` +
+        `'${orderTime}', ` +
+        `'${status}'` +
+        `);`
+      );
+    });
+    
+    sqlStatements.push('');
+    sqlStatements.push('-- ============================================');
+    sqlStatements.push('-- ORDER ITEMS TABLE');
+    sqlStatements.push('-- ============================================');
+    sqlStatements.push('-- Table: order_items');
+    sqlStatements.push('-- Columns: id, order_id, product_name, product_code, unit_price, quantity, line_total');
+    sqlStatements.push('');
+    
+    // Generate INSERT statements for order_items table
+    let itemId = 1;
+    let totalItems = 0;
+    
+    orders.forEach(order => {
+      if (order.items && order.items.length > 0) {
+        order.items.forEach(item => {
+          sqlStatements.push(
+            `INSERT INTO order_items (id, order_id, product_name, product_code, unit_price, quantity, line_total) VALUES (` +
+            `${itemId}, ` +
+            `'${order.id}', ` +
+            `'${item.productName.replace(/'/g, "''")}', ` +
+            `'${item.productCode}', ` +
+            `${item.price}, ` +
+            `${item.quantity}, ` +
+            `${item.lineTotal}` +
+            `);`
+          );
+          itemId++;
+          totalItems++;
+        });
+      }
+    });
+    
+    if (totalItems === 0) {
+      sqlStatements.push('-- No order items to export');
+    }
+    
+    sqlStatements.push('');
+    sqlStatements.push(`-- Total Order Items: ${totalItems}`);
+    sqlStatements.push('-- End of SQL Export');
+    
+    const sqlContent = sqlStatements.join('\n');
+    console.log('Generated SQL content length:', sqlContent.length);
+    console.log('SQL preview (first 500 chars):', sqlContent.substring(0, 500));
+    
+    return sqlContent;
+  };
+
   const handleExport = async () => {
     if (orders.length === 0) {
       Alert.alert('No Orders', 'There are no orders to export.');
@@ -112,21 +203,38 @@ const ExportScreen = () => {
 
     try {
       const csvContent = generateCSV();
-      const fileName = `Orders_${salesmanId || 'USER'}_${getShortDate(selectedDate).replace(/\s/g, '_')}.csv`;
+      const sqlContent = generateSQL();
+      const baseFileName = `Orders_${salesmanId || 'USER'}_${getShortDate(selectedDate).replace(/\s/g, '_')}`;
+      const csvFileName = `${baseFileName}.csv`;
+      const sqlFileName = `${baseFileName}.sql`;
       
       // Handle different platforms
       if (Platform.OS === 'web') {
-        // Web: Use blob download
+        // Web: Use blob download for both files
         if (typeof window !== 'undefined' && window.document) {
-          const blob = new Blob([csvContent], { type: 'text/csv' });
-          const url = URL.createObjectURL(blob);
-          const link = window.document.createElement('a');
-          link.href = url;
-          link.download = fileName;
-          window.document.body.appendChild(link);
-          link.click();
-          window.document.body.removeChild(link);
-          URL.revokeObjectURL(url);
+          // Download CSV
+          const csvBlob = new Blob([csvContent], { type: 'text/csv' });
+          const csvUrl = URL.createObjectURL(csvBlob);
+          const csvLink = window.document.createElement('a');
+          csvLink.href = csvUrl;
+          csvLink.download = csvFileName;
+          window.document.body.appendChild(csvLink);
+          csvLink.click();
+          window.document.body.removeChild(csvLink);
+          URL.revokeObjectURL(csvUrl);
+          
+          // Download SQL after a short delay
+          setTimeout(() => {
+            const sqlBlob = new Blob([sqlContent], { type: 'text/plain' });
+            const sqlUrl = URL.createObjectURL(sqlBlob);
+            const sqlLink = window.document.createElement('a');
+            sqlLink.href = sqlUrl;
+            sqlLink.download = sqlFileName;
+            window.document.body.appendChild(sqlLink);
+            sqlLink.click();
+            window.document.body.removeChild(sqlLink);
+            URL.revokeObjectURL(sqlUrl);
+          }, 500);
           
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
@@ -134,40 +242,82 @@ const ExportScreen = () => {
         }
       }
 
-      // Mobile: Use FileSystem API (legacy)
+      // Mobile: Use FileSystem API (legacy) to save both files
       const docDir = FileSystem.documentDirectory;
-      const fileUri = docDir ? `${docDir}${fileName}` : fileName;
+      const csvFileUri = docDir ? `${docDir}${csvFileName}` : csvFileName;
+      const sqlFileUri = docDir ? `${docDir}${sqlFileName}` : sqlFileName;
 
-      console.log('Writing file to:', fileUri);
+      console.log('Writing CSV file to:', csvFileUri);
+      console.log('Writing SQL file to:', sqlFileUri);
+      console.log('SQL content length:', sqlContent.length);
+      console.log('SQL content preview:', sqlContent.substring(0, 200));
       
-      // Write file using legacy API
-      await FileSystem.writeAsStringAsync(fileUri, csvContent, {
+      // Write CSV file
+      await FileSystem.writeAsStringAsync(csvFileUri, csvContent, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-      console.log('File written successfully');
+      console.log('CSV file written successfully');
+      
+      // Write SQL file
+      await FileSystem.writeAsStringAsync(sqlFileUri, sqlContent, {
+        encoding: FileSystem.EncodingType.UTF8,
+      });
+      console.log('SQL file written successfully');
+      
+      // Verify SQL file was written by reading it back
+      const verifySQL = await FileSystem.readAsStringAsync(sqlFileUri);
+      console.log('SQL file verification - length:', verifySQL.length);
+      if (verifySQL.length === 0) {
+        console.error('ERROR: SQL file is empty!');
+        Alert.alert('Warning', 'SQL file was created but appears to be empty. Please check the export.');
+      }
 
-      // Try to share the file
+      // Try to share both files
       try {
         const canShare = await Sharing.isAvailableAsync();
         
         if (canShare) {
-          await Sharing.shareAsync(fileUri, {
+          // Share CSV file first
+          console.log('Sharing CSV file...');
+          await Sharing.shareAsync(csvFileUri, {
             mimeType: 'text/csv',
-            dialogTitle: 'Export Orders CSV',
+            dialogTitle: 'Share CSV File',
             UTI: 'public.comma-separated-values-text',
           });
-          console.log('File shared successfully');
+          console.log('CSV file shared successfully');
+          
+          // Wait before sharing SQL file to allow user to complete first share
+          console.log('Waiting before sharing SQL file...');
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          // Share SQL file
+          console.log('Sharing SQL file...');
+          await Sharing.shareAsync(sqlFileUri, {
+            mimeType: 'text/plain',
+            dialogTitle: 'Share SQL File',
+            UTI: 'public.sql',
+          });
+          console.log('SQL file shared successfully');
+          
+          setExportSuccess(true);
+          setTimeout(() => setExportSuccess(false), 3000);
         } else {
-          // On web or platforms without sharing, show success message
-          Alert.alert('Export Ready', `File saved: ${fileName}\n\nYou can find it in your device's file system.`);
+          // On platforms without sharing, show success message with file paths
+          Alert.alert(
+            'Export Ready', 
+            `Files saved:\n\nCSV: ${csvFileName}\nSQL: ${sqlFileName}\n\nLocation: ${docDir}\n\nYou can find them in your device's file system.`
+          );
         }
         
         setExportSuccess(true);
         setTimeout(() => setExportSuccess(false), 3000);
       } catch (shareError) {
-        // Sharing failed but file was written
+        // Sharing failed but files were written
         console.warn('Sharing failed:', shareError);
-        Alert.alert('Export Ready', `File saved: ${fileName}\n\nSharing is not available on this platform.`);
+        Alert.alert(
+          'Export Complete', 
+          `Files saved successfully!\n\nCSV: ${csvFileName}\nSQL: ${sqlFileName}\n\nLocation: ${docDir}\n\nBoth files are saved in your device's file system.`
+        );
         setExportSuccess(true);
         setTimeout(() => setExportSuccess(false), 3000);
       }
@@ -379,7 +529,7 @@ const ExportScreen = () => {
                 <Ionicons name="download-outline" size={24} color="#fff" />
                 <View style={styles.exportBtnTextContainer}>
                   <Text style={styles.exportBtnTitle}>Export Today's Orders</Text>
-                  <Text style={styles.exportBtnSubtitle}>Download as CSV file</Text>
+                  <Text style={styles.exportBtnSubtitle}>Download CSV & SQL files</Text>
                 </View>
                 <Ionicons name="share-outline" size={22} color="#fff" />
               </>
@@ -391,7 +541,8 @@ const ExportScreen = () => {
         <View style={styles.csvInfo}>
           <Ionicons name="information-circle-outline" size={16} color="#888" />
           <Text style={styles.csvInfoText}>
-            CSV includes: Salesman ID, Store, Products, Prices, Quantities, Totals & Date
+            CSV includes: Salesman ID, Store, Products, Prices, Quantities, Totals & Date{'\n'}
+            SQL includes: INSERT statements for orders and order_items tables
           </Text>
         </View>
       </View>

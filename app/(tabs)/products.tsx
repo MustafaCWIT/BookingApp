@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart, Product, CartItem } from '../../contexts/CartContext';
 import { useOrders } from '../../contexts/OrdersContext';
-import { useRouter } from 'expo-router';
+import { useRouter, useNavigation } from 'expo-router';
 
 const { width, height } = Dimensions.get('window');
 
@@ -60,6 +60,7 @@ const categories = ['All', 'Dairy', 'Beverages', 'Cooking', 'Spices', 'Home Care
 const ProductSelectionScreen = () => {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const navigation = useNavigation();
   const { cart, addToCart, removeFromCart, updateCartItem, clearCart, getCartTotal, getCartItemQuantity } = useCart();
   const { addOrder } = useOrders();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
@@ -69,6 +70,23 @@ const ProductSelectionScreen = () => {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cartVisible, setCartVisible] = useState(false);
   const cartAnimation = useRef(new Animated.Value(0)).current;
+
+  // Hide bottom tab bar when modals are open
+  useEffect(() => {
+    const isModalOpen = storeModalVisible || cartVisible;
+    navigation.setOptions({
+      tabBarStyle: isModalOpen
+        ? { display: 'none' }
+        : {
+            backgroundColor: '#fff',
+            borderTopWidth: 1,
+            borderTopColor: '#e8ecf4',
+            height: 70,
+            paddingBottom: 12,
+            paddingTop: 8,
+          },
+    });
+  }, [storeModalVisible, cartVisible, navigation]);
 
   const filteredStores = stores.filter(store =>
     store.name.toLowerCase().includes(storeSearch.trim().toLowerCase()) ||

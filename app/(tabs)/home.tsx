@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,14 +7,53 @@ import {
   FlatList,
   StatusBar,
   Dimensions,
+  Modal,
+  ScrollView,
+  Alert,
+  Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter, useNavigation } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrders, OrderStatus, Order } from '../../contexts/OrdersContext';
+import { useCart, Product } from '../../contexts/CartContext';
 
 const { width } = Dimensions.get('window');
+
+interface Store {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+}
+
+// Sample stores data (same as in products.tsx)
+const stores: Store[] = [
+  { id: '1', name: 'Al-Madina Store', address: 'Main Market, Lahore', phone: '0300-1234567' },
+  { id: '2', name: 'City Mart', address: 'DHA Phase 5', phone: '0300-2345678' },
+  { id: '3', name: 'Super Save', address: 'Gulberg III', phone: '0300-3456789' },
+  { id: '4', name: 'Khan Brothers', address: 'Model Town', phone: '0300-4567890' },
+  { id: '5', name: 'Quick Shop', address: 'Johar Town', phone: '0300-5678901' },
+  { id: '6', name: 'Family Mart', address: 'Bahria Town', phone: '0300-6789012' },
+  { id: '7', name: 'Grocery Palace', address: 'Garden Town', phone: '0300-7890123' },
+  { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234' },
+];
+
+// Sample products data (same as in products.tsx)
+const products: Product[] = [
+  { id: '1', name: 'Nestle Milk Pack', code: 'NMP-001', price: 250, image: 'https://via.placeholder.com/100/1a73e8/ffffff?text=Milk', category: 'Dairy', stock: 50 },
+  { id: '2', name: 'Tapal Danedar Tea', code: 'TDT-002', price: 680, image: 'https://via.placeholder.com/100/4caf50/ffffff?text=Tea', category: 'Beverages', stock: 35 },
+  { id: '3', name: 'Dalda Cooking Oil 5L', code: 'DCO-003', price: 2850, image: 'https://via.placeholder.com/100/ff9800/ffffff?text=Oil', category: 'Cooking', stock: 20 },
+  { id: '4', name: 'National Salt 800g', code: 'NST-004', price: 85, image: 'https://via.placeholder.com/100/9c27b0/ffffff?text=Salt', category: 'Spices', stock: 100 },
+  { id: '5', name: 'Shan Biryani Masala', code: 'SBM-005', price: 120, image: 'https://via.placeholder.com/100/e91e63/ffffff?text=Masala', category: 'Spices', stock: 45 },
+  { id: '6', name: 'Surf Excel 1kg', code: 'SEX-006', price: 450, image: 'https://via.placeholder.com/100/2196f3/ffffff?text=Surf', category: 'Home Care', stock: 30 },
+  { id: '7', name: 'Lux Soap Pack', code: 'LSP-007', price: 320, image: 'https://via.placeholder.com/100/00bcd4/ffffff?text=Soap', category: 'Personal Care', stock: 60 },
+  { id: '8', name: 'Colgate Toothpaste', code: 'CTP-008', price: 180, image: 'https://via.placeholder.com/100/f44336/ffffff?text=Paste', category: 'Personal Care', stock: 40 },
+  { id: '9', name: 'Sunridge Atta 10kg', code: 'SAT-009', price: 1650, image: 'https://via.placeholder.com/100/795548/ffffff?text=Atta', category: 'Grocery', stock: 25 },
+  { id: '10', name: 'Rafhan Custard', code: 'RCP-010', price: 280, image: 'https://via.placeholder.com/100/ff5722/ffffff?text=Custard', category: 'Desserts', stock: 55 },
+];
 
 const statusConfig = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
@@ -24,9 +63,34 @@ const statusConfig = {
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const navigation = useNavigation();
   const { salesmanId, salesmanName } = useAuth();
-  const { getOrdersByStatus, getOrderStats } = useOrders();
+  const { getOrdersByStatus, getOrderStats, updateOrder, orders, deleteOrder } = useOrders();
+  const { clearCart, addToCart, cart, updateCartItem, removeFromCart, getCartTotal } = useCart();
+  const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | OrderStatus>('all');
+  const [viewModalVisible, setViewModalVisible] = useState(false);
+  const [cartModalVisible, setCartModalVisible] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+
+  // Hide bottom tab bar when modals are open
+  useEffect(() => {
+    const isModalOpen = viewModalVisible || cartModalVisible;
+    navigation.setOptions({
+      tabBarStyle: isModalOpen
+        ? { display: 'none' }
+        : {
+            backgroundColor: '#fff',
+            borderTopWidth: 1,
+            borderTopColor: '#e8ecf4',
+            height: 70,
+            paddingBottom: 12,
+            paddingTop: 8,
+          },
+    });
+  }, [viewModalVisible, cartModalVisible, navigation]);
 
   const filteredOrders = getOrdersByStatus(activeTab);
   const allOrders = getOrdersByStatus('all');
@@ -40,6 +104,105 @@ export default function HomeScreen() {
 
   const formatCurrency = (amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
+  };
+
+  const handleViewOrder = (order: Order) => {
+    setSelectedOrder(order);
+    setViewModalVisible(true);
+  };
+
+  const handleEditOrder = (order: Order) => {
+    // Find the store from the order
+    const store = stores.find((s: Store) => s.name === order.storeName && s.address === order.storeAddress);
+    
+    if (!store) {
+      Alert.alert('Error', 'Store not found. Cannot edit this order.');
+      return;
+    }
+
+    // Clear cart and set selected store
+    clearCart();
+    setSelectedStore(store);
+
+    // Add order items to cart
+    order.items.forEach(item => {
+      const product = products.find((p: Product) => p.code === item.productCode);
+      if (product) {
+        // Add product with the correct quantity
+        addToCart(product, item.quantity);
+      }
+    });
+
+    // Set editing order ID and open cart modal
+    setEditingOrderId(order.id);
+    setCartModalVisible(true);
+  };
+
+  const updateCart = (product: Product, delta: number) => {
+    const currentQuantity = cart.find(item => item.product.id === product.id)?.quantity || 0;
+    const newQuantity = currentQuantity + delta;
+    
+    if (newQuantity <= 0) {
+      removeFromCart(product.id);
+    } else if (currentQuantity === 0 && delta > 0) {
+      addToCart(product, delta);
+    } else {
+      updateCartItem(product.id, newQuantity);
+    }
+  };
+
+  const handleConfirmEditOrder = () => {
+    if (!selectedStore || cart.length === 0) {
+      Alert.alert('Error', 'Please ensure store is selected and cart has items.');
+      return;
+    }
+
+    if (!editingOrderId) {
+      Alert.alert('Error', 'No order to update.');
+      return;
+    }
+
+    // Convert cart items to order items format
+    const orderItems = cart.map(item => ({
+      productName: item.product.name,
+      productCode: item.product.code,
+      price: item.product.price,
+      quantity: item.quantity,
+      lineTotal: item.product.price * item.quantity,
+    }));
+
+    // Update the existing order
+    updateOrder(editingOrderId, {
+      storeName: selectedStore.name,
+      storeAddress: selectedStore.address,
+      items: orderItems,
+      totalAmount: getCartTotal(),
+    });
+
+    // Clear editing state and close modal
+    setEditingOrderId(null);
+    setCartModalVisible(false);
+    clearCart();
+    setSelectedStore(null);
+
+    Alert.alert('Success', 'Order updated successfully!');
+  };
+
+  const handleSubmitOrder = (orderId: string) => {
+    Alert.alert(
+      'Submit Order',
+      'Are you sure you want to submit this order?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Submit',
+          onPress: () => {
+            updateOrder(orderId, { status: 'pending' });
+            Alert.alert('Success', 'Order submitted successfully!');
+          },
+        },
+      ]
+    );
   };
 
   const renderStatCard = (
@@ -105,17 +268,26 @@ export default function HomeScreen() {
 
         <View style={styles.cardActions}>
           {item.status === 'draft' && (
-            <TouchableOpacity style={styles.actionBtn}>
+            <TouchableOpacity 
+              style={styles.actionBtn}
+              onPress={() => handleEditOrder(item)}
+            >
               <Ionicons name="create-outline" size={18} color="#1a73e8" />
               <Text style={styles.actionText}>Edit</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.actionBtn}>
+          <TouchableOpacity 
+            style={styles.actionBtn}
+            onPress={() => handleViewOrder(item)}
+          >
             <Ionicons name="eye-outline" size={18} color="#666" />
             <Text style={[styles.actionText, { color: '#666' }]}>View</Text>
           </TouchableOpacity>
           {item.status === 'draft' && (
-            <TouchableOpacity style={[styles.actionBtn, styles.submitBtn]}>
+            <TouchableOpacity 
+              style={[styles.actionBtn, styles.submitBtn]}
+              onPress={() => handleSubmitOrder(item.id)}
+            >
               <Ionicons name="send" size={16} color="#fff" />
               <Text style={[styles.actionText, { color: '#fff' }]}>Submit</Text>
             </TouchableOpacity>
@@ -219,11 +391,200 @@ export default function HomeScreen() {
       />
 
       {/* FAB - New Order */}
-      <TouchableOpacity style={styles.fab} activeOpacity={0.8}>
+      <TouchableOpacity 
+        style={styles.fab} 
+        activeOpacity={0.8}
+        onPress={() => router.push('/(tabs)/products')}
+      >
         <LinearGradient colors={['#1a73e8', '#0d47a1']} style={styles.fabGradient}>
           <Ionicons name="add" size={28} color="#fff" />
         </LinearGradient>
       </TouchableOpacity>
+
+      {/* View Order Modal */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={viewModalVisible}
+        onRequestClose={() => setViewModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 20 }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Order Details</Text>
+              <TouchableOpacity onPress={() => setViewModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            {selectedOrder && (
+              <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
+                {/* Store Info */}
+                <View style={styles.modalSection}>
+                  <View style={styles.modalSectionHeader}>
+                    <Ionicons name="storefront" size={20} color="#1a73e8" />
+                    <Text style={styles.modalSectionTitle}>Store Information</Text>
+                  </View>
+                  <Text style={styles.modalText}>{selectedOrder.storeName}</Text>
+                  <Text style={styles.modalSubtext}>{selectedOrder.storeAddress}</Text>
+                </View>
+
+                {/* Order Info */}
+                <View style={styles.modalSection}>
+                  <View style={styles.modalSectionHeader}>
+                    <Ionicons name="information-circle" size={20} color="#1a73e8" />
+                    <Text style={styles.modalSectionTitle}>Order Information</Text>
+                  </View>
+                  <View style={styles.modalRow}>
+                    <Text style={styles.modalLabel}>Order ID:</Text>
+                    <Text style={styles.modalValue}>{selectedOrder.id}</Text>
+                  </View>
+                  <View style={styles.modalRow}>
+                    <Text style={styles.modalLabel}>Date:</Text>
+                    <Text style={styles.modalValue}>{selectedOrder.date}</Text>
+                  </View>
+                  <View style={styles.modalRow}>
+                    <Text style={styles.modalLabel}>Time:</Text>
+                    <Text style={styles.modalValue}>{selectedOrder.time}</Text>
+                  </View>
+                  <View style={styles.modalRow}>
+                    <Text style={styles.modalLabel}>Status:</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
+                      <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
+                        {statusConfig[selectedOrder.status].label}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Order Items */}
+                <View style={styles.modalSection}>
+                  <View style={styles.modalSectionHeader}>
+                    <Ionicons name="cube" size={20} color="#1a73e8" />
+                    <Text style={styles.modalSectionTitle}>Order Items ({selectedOrder.items.length})</Text>
+                  </View>
+                  {selectedOrder.items.map((item, index) => (
+                    <View key={index} style={styles.modalItemRow}>
+                      <View style={styles.modalItemLeft}>
+                        <Text style={styles.modalItemName}>{item.productName}</Text>
+                        <Text style={styles.modalItemCode}>{item.productCode}</Text>
+                      </View>
+                      <View style={styles.modalItemRight}>
+                        <Text style={styles.modalItemQty}>{item.quantity} × {formatCurrency(item.price)}</Text>
+                        <Text style={styles.modalItemTotal}>{formatCurrency(item.lineTotal)}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+
+                {/* Total */}
+                <View style={styles.modalTotalSection}>
+                  <Text style={styles.modalTotalLabel}>Total Amount</Text>
+                  <Text style={styles.modalTotalValue}>{formatCurrency(selectedOrder.totalAmount)}</Text>
+                </View>
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Cart Modal for Editing Order */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={cartModalVisible}
+        onRequestClose={() => {
+          setCartModalVisible(false);
+          setEditingOrderId(null);
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContainer, { paddingBottom: insets.bottom + 20 }]}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Edit Order</Text>
+                {selectedStore && (
+                  <Text style={styles.modalSubtext}>{selectedStore.name}</Text>
+                )}
+              </View>
+              <TouchableOpacity onPress={() => {
+                setCartModalVisible(false);
+                setEditingOrderId(null);
+              }}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            {cart.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="cart-outline" size={64} color="#ccc" />
+                <Text style={styles.emptyText}>Cart is empty</Text>
+              </View>
+            ) : (
+              <>
+                <FlatList
+                  data={cart}
+                  keyExtractor={(item) => item.product.id}
+                  showsVerticalScrollIndicator={false}
+                  style={styles.cartList}
+                  contentContainerStyle={styles.cartListContent}
+                  renderItem={({ item }) => (
+                    <View style={styles.cartItem}>
+                      <Image source={{ uri: item.product.image }} style={styles.cartItemImage} />
+                      <View style={styles.cartItemInfo}>
+                        <Text style={styles.cartItemName}>{item.product.name}</Text>
+                        <Text style={styles.cartItemCode}>{item.product.code}</Text>
+                        <Text style={styles.cartItemPrice}>
+                          {formatCurrency(item.product.price)} × {item.quantity}
+                        </Text>
+                      </View>
+                      <View style={styles.cartItemRight}>
+                        <Text style={styles.cartItemTotal}>
+                          {formatCurrency(item.product.price * item.quantity)}
+                        </Text>
+                        <View style={styles.cartQtyControl}>
+                          <TouchableOpacity
+                            style={styles.cartQtyBtn}
+                            onPress={() => updateCart(item.product, -1)}
+                          >
+                            <Ionicons name="remove" size={16} color="#666" />
+                          </TouchableOpacity>
+                          <Text style={styles.cartQtyText}>{item.quantity}</Text>
+                          <TouchableOpacity
+                            style={styles.cartQtyBtn}
+                            onPress={() => updateCart(item.product, 1)}
+                          >
+                            <Ionicons name="add" size={16} color="#666" />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  )}
+                />
+
+                <View style={styles.cartFooter}>
+                  <View style={styles.cartTotalRow}>
+                    <Text style={styles.cartTotalLabel}>Total:</Text>
+                    <Text style={styles.cartTotalValue}>{formatCurrency(getCartTotal())}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={handleConfirmEditOrder}
+                  >
+                    <LinearGradient
+                      colors={['#1a73e8', '#0d47a1']}
+                      style={styles.confirmBtnGradient}
+                    >
+                      <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+                      <Text style={styles.confirmBtnText}>Update Order</Text>
+                    </LinearGradient>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -557,5 +918,241 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '90%',
+    paddingTop: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8ecf4',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  modalContent: {
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+  modalSection: {
+    marginBottom: 24,
+  },
+  modalSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  modalSectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1a1a1a',
+  },
+  modalText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 4,
+  },
+  modalSubtext: {
+    fontSize: 14,
+    color: '#666',
+  },
+  modalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  modalLabel: {
+    fontSize: 14,
+    color: '#666',
+  },
+  modalValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1a1a1a',
+  },
+  modalItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  modalItemLeft: {
+    flex: 1,
+    marginRight: 12,
+  },
+  modalItemName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 4,
+  },
+  modalItemCode: {
+    fontSize: 12,
+    color: '#888',
+  },
+  modalItemRight: {
+    alignItems: 'flex-end',
+  },
+  modalItemQty: {
+    fontSize: 13,
+    color: '#666',
+    marginBottom: 4,
+  },
+  modalItemTotal: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1a73e8',
+  },
+  modalTotalSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 16,
+    paddingBottom: 8,
+    borderTopWidth: 2,
+    borderTopColor: '#e8ecf4',
+    marginTop: 8,
+  },
+  modalTotalLabel: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1a1a1a',
+  },
+  modalTotalValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1a73e8',
+  },
+  // Cart Modal Styles
+  cartList: {
+    maxHeight: 400,
+  },
+  cartListContent: {
+    paddingHorizontal: 20,
+  },
+  cartItem: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  cartItemImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    marginRight: 12,
+  },
+  cartItemInfo: {
+    flex: 1,
+  },
+  cartItemName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    marginBottom: 4,
+  },
+  cartItemCode: {
+    fontSize: 12,
+    color: '#888',
+    marginBottom: 4,
+  },
+  cartItemPrice: {
+    fontSize: 13,
+    color: '#666',
+  },
+  cartItemRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  cartItemTotal: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1a73e8',
+    marginBottom: 8,
+  },
+  cartQtyControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#f5f7fa',
+    borderRadius: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  cartQtyBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cartQtyText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1a1a1a',
+    minWidth: 20,
+    textAlign: 'center',
+  },
+  cartFooter: {
+    paddingTop: 16,
+    paddingHorizontal: 20,
+    borderTopWidth: 2,
+    borderTopColor: '#e8ecf4',
+    marginTop: 8,
+  },
+  cartTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  cartTotalLabel: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1a1a1a',
+  },
+  cartTotalValue: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1a73e8',
+  },
+  confirmBtn: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  confirmBtnGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    gap: 8,
+  },
+  confirmBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#fff',
   },
 });

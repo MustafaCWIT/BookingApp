@@ -192,9 +192,11 @@ const ProductSelectionScreen = () => {
       animationType="slide"
       transparent={true}
       onRequestClose={() => setStoreModalVisible(false)}
+      statusBarTranslucent={true}
     >
       <View style={styles.modalOverlay}>
-        <View style={[styles.storeModal, { paddingBottom: insets.bottom + 20 }]}>
+        <View style={styles.modalContainerWrapper}>
+          <View style={styles.storeModal}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Select Store</Text>
             <TouchableOpacity onPress={() => setStoreModalVisible(false)}>
@@ -202,27 +204,30 @@ const ProductSelectionScreen = () => {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.searchBox}>
-            <Ionicons name="search" size={20} color="#999" />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search store name or address..."
-              placeholderTextColor="#999"
-              value={storeSearch}
-              onChangeText={(text) => setStoreSearch(text.trim())}
-            />
-            {storeSearch.length > 0 && (
-              <TouchableOpacity onPress={() => setStoreSearch('')}>
-                <Ionicons name="close-circle" size={20} color="#999" />
-              </TouchableOpacity>
-            )}
-          </View>
+            <View style={styles.modalContentWrapper}>
+              <View style={styles.searchBox}>
+                <Ionicons name="search" size={20} color="#999" />
+                <TextInput
+                  style={styles.searchInput}
+                  placeholder="Search store name or address..."
+                  placeholderTextColor="#999"
+                  value={storeSearch}
+                  onChangeText={(text) => setStoreSearch(text.trim())}
+                />
+                {storeSearch.length > 0 && (
+                  <TouchableOpacity onPress={() => setStoreSearch('')}>
+                    <Ionicons name="close-circle" size={20} color="#999" />
+                  </TouchableOpacity>
+                )}
+              </View>
 
-          <FlatList
-            data={filteredStores}
-            keyExtractor={(item) => item.id}
-            showsVerticalScrollIndicator={false}
-            renderItem={({ item }) => (
+              <FlatList
+                data={filteredStores}
+                keyExtractor={(item) => item.id}
+                showsVerticalScrollIndicator={false}
+                style={styles.storeList}
+                contentContainerStyle={styles.storeListContent}
+                renderItem={({ item }) => (
               <TouchableOpacity
                 style={[
                   styles.storeItem,
@@ -266,7 +271,9 @@ const ProductSelectionScreen = () => {
                 <Text style={styles.emptyText}>No stores found</Text>
               </View>
             }
-          />
+              />
+            </View>
+          </View>
         </View>
       </View>
     </Modal>
@@ -332,68 +339,72 @@ const ProductSelectionScreen = () => {
       animationType="slide"
       transparent={true}
       onRequestClose={() => setCartVisible(false)}
+      statusBarTranslucent={true}
     >
       <View style={styles.modalOverlay}>
-        <View style={[styles.cartModal, { paddingBottom: insets.bottom + 20 }]}>
-          <View style={styles.modalHeader}>
-            <View>
-              <Text style={styles.modalTitle}>Order Summary</Text>
-              {selectedStore && (
-                <Text style={styles.cartStoreName}>{selectedStore.name}</Text>
-              )}
+        <View style={styles.modalContainerWrapper}>
+          <View style={styles.cartModal}>
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalTitle}>Order Summary</Text>
+                {selectedStore && (
+                  <Text style={styles.cartStoreName}>{selectedStore.name}</Text>
+                )}
+              </View>
+              <TouchableOpacity onPress={() => setCartVisible(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={() => setCartVisible(false)}>
-              <Ionicons name="close" size={24} color="#666" />
-            </TouchableOpacity>
-          </View>
 
-          <FlatList
-            data={cart}
-            keyExtractor={(item) => item.product.id}
-            showsVerticalScrollIndicator={false}
-            style={styles.cartList}
-            renderItem={({ item }) => (
-              <View style={styles.cartItem}>
-                <Image source={{ uri: item.product.image }} style={styles.cartItemImage} />
-                <View style={styles.cartItemInfo}>
-                  <Text style={styles.cartItemName}>{item.product.name}</Text>
-                  <Text style={styles.cartItemCode}>{item.product.code}</Text>
-                  <Text style={styles.cartItemPrice}>
-                    {formatCurrency(item.product.price)} × {item.quantity}
-                  </Text>
-                </View>
-                <View style={styles.cartItemRight}>
-                  <Text style={styles.cartItemTotal}>
-                    {formatCurrency(item.product.price * item.quantity)}
-                  </Text>
-                  <View style={styles.cartQtyControl}>
-                    <TouchableOpacity
-                      style={styles.cartQtyBtn}
-                      onPress={() => updateCart(item.product, -1)}
-                    >
-                      <Ionicons name="remove" size={16} color="#666" />
-                    </TouchableOpacity>
-                    <Text style={styles.cartQtyText}>{item.quantity}</Text>
-                    <TouchableOpacity
-                      style={styles.cartQtyBtn}
-                      onPress={() => updateCart(item.product, 1)}
-                    >
-                      <Ionicons name="add" size={16} color="#666" />
-                    </TouchableOpacity>
+            <View style={styles.modalContentWrapper}>
+              <FlatList
+                data={cart}
+                keyExtractor={(item) => item.product.id}
+                showsVerticalScrollIndicator={false}
+                style={styles.cartList}
+                contentContainerStyle={styles.cartListContent}
+                renderItem={({ item }) => (
+                  <View style={styles.cartItem}>
+                    <Image source={{ uri: item.product.image }} style={styles.cartItemImage} />
+                    <View style={styles.cartItemInfo}>
+                      <Text style={styles.cartItemName}>{item.product.name}</Text>
+                      <Text style={styles.cartItemCode}>{item.product.code}</Text>
+                      <Text style={styles.cartItemPrice}>
+                        {formatCurrency(item.product.price)} × {item.quantity}
+                      </Text>
+                    </View>
+                    <View style={styles.cartItemRight}>
+                      <Text style={styles.cartItemTotal}>
+                        {formatCurrency(item.product.price * item.quantity)}
+                      </Text>
+                      <View style={styles.cartQtyControl}>
+                        <TouchableOpacity
+                          style={styles.cartQtyBtn}
+                          onPress={() => updateCart(item.product, -1)}
+                        >
+                          <Ionicons name="remove" size={16} color="#666" />
+                        </TouchableOpacity>
+                        <Text style={styles.cartQtyText}>{item.quantity}</Text>
+                        <TouchableOpacity
+                          style={styles.cartQtyBtn}
+                          onPress={() => updateCart(item.product, 1)}
+                        >
+                          <Ionicons name="add" size={16} color="#666" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
                   </View>
-                </View>
-              </View>
-            )}
-            ListEmptyComponent={
-              <View style={styles.emptyCart}>
-                <Ionicons name="cart-outline" size={64} color="#ccc" />
-                <Text style={styles.emptyCartText}>Your cart is empty</Text>
-              </View>
-            }
-          />
+                )}
+                ListEmptyComponent={
+                  <View style={styles.emptyCart}>
+                    <Ionicons name="cart-outline" size={64} color="#ccc" />
+                    <Text style={styles.emptyCartText}>Your cart is empty</Text>
+                  </View>
+                }
+              />
 
-          {cart.length > 0 && (
-            <View style={styles.cartFooter}>
+              {cart.length > 0 && (
+            <View style={[styles.cartFooter, { paddingBottom: insets.bottom + 16 }]}>
               <View style={styles.cartTotalRow}>
                 <Text style={styles.cartTotalLabel}>Total Items</Text>
                 <Text style={styles.cartTotalValue}>{cartItemsCount}</Text>
@@ -419,7 +430,9 @@ const ProductSelectionScreen = () => {
                 </LinearGradient>
               </TouchableOpacity>
             </View>
-          )}
+              )}
+            </View>
+          </View>
         </View>
       </View>
     </Modal>
@@ -432,11 +445,7 @@ const ProductSelectionScreen = () => {
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerContent}>
-          <TouchableOpacity style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={24} color="#fff" />
-          </TouchableOpacity>
           <Text style={styles.headerTitle}>New Order</Text>
-          <View style={{ width: 40 }} />
         </View>
         {renderStoreSelector()}
       </LinearGradient>
@@ -595,7 +604,7 @@ const styles = StyleSheet.create({
   headerContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     marginTop: 10,
     marginBottom: 16,
   },
@@ -611,6 +620,8 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     color: '#fff',
+    alignSelf: 'center',
+    textAlign: 'center',
   },
   storeSelector: {
     backgroundColor: '#fff',
@@ -672,18 +683,45 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
-  storeModal: {
+  modalContainerWrapper: {
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: height * 0.75,
-    padding: 20,
+    height: '90%',
+    overflow: 'hidden',
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+  },
+  modalContentWrapper: {
+    flex: 1,
+    paddingTop: 20,
+    paddingHorizontal: 20,
+    minHeight: 0,
+  },
+  storeModal: {
+    backgroundColor: '#fff',
+    flex: 1,
+    paddingTop: 20,
+    display: 'flex',
+    flexDirection: 'column',
+  },
+  storeList: {
+    flex: 1,
+  },
+  storeListContent: {
+    paddingBottom: 8,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8ecf4',
   },
   modalTitle: {
     fontSize: 20,
@@ -1052,10 +1090,10 @@ const styles = StyleSheet.create({
   },
   cartModal: {
     backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: height * 0.85,
-    padding: 20,
+    flex: 1,
+    paddingTop: 20,
+    display: 'flex',
+    flexDirection: 'column',
   },
   cartStoreName: {
     fontSize: 13,
@@ -1063,7 +1101,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   cartList: {
-    maxHeight: height * 0.45,
+    flex: 1,
+  },
+  cartListContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 8,
   },
   cartItem: {
     flexDirection: 'row',
@@ -1137,10 +1179,13 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   cartFooter: {
-    borderTopWidth: 1,
-    borderTopColor: '#f0f2f5',
+    borderTopWidth: 2,
+    borderTopColor: '#e8ecf4',
     paddingTop: 16,
-    marginTop: 10,
+    paddingHorizontal: 20,
+    marginTop: 8,
+    flexShrink: 0,
+    backgroundColor: '#fff',
   },
   cartTotalRow: {
     flexDirection: 'row',

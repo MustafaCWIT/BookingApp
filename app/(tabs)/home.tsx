@@ -322,10 +322,10 @@ export default function HomeScreen() {
             </View>
           </View>
           <View style={styles.headerActions}>
-            <TouchableOpacity style={styles.headerBtn}>
+            {/* <TouchableOpacity style={styles.headerBtn}>
               <Ionicons name="notifications-outline" size={24} color="#fff" />
               <View style={styles.notifBadge} />
-            </TouchableOpacity>
+            </TouchableOpacity> */}
             <TouchableOpacity style={styles.headerBtn}>
               <Ionicons name="settings-outline" size={24} color="#fff" />
             </TouchableOpacity>
@@ -412,15 +412,17 @@ export default function HomeScreen() {
         transparent={true}
         visible={viewModalVisible}
         onRequestClose={() => setViewModalVisible(false)}
+        statusBarTranslucent={true}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Order Details</Text>
-              <TouchableOpacity onPress={() => setViewModalVisible(false)}>
-                <Ionicons name="close" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
+          <View style={styles.modalContainerWrapper}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Order Details</Text>
+                <TouchableOpacity onPress={() => setViewModalVisible(false)}>
+                  <Ionicons name="close" size={24} color="#666" />
+                </TouchableOpacity>
+              </View>
 
             {selectedOrder && (
               <View style={styles.modalContentWrapper}>
@@ -495,6 +497,7 @@ export default function HomeScreen() {
                 </View>
               </View>
             )}
+            </View>
           </View>
         </View>
       </Modal>
@@ -510,16 +513,18 @@ export default function HomeScreen() {
           clearCart();
           setSelectedStore(null);
         }}
+        statusBarTranslucent={true}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>Edit Order</Text>
-                {selectedStore && (
-                  <Text style={styles.modalSubtext}>{selectedStore.name}</Text>
-                )}
-              </View>
+          <View style={styles.modalContainerWrapper}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <View>
+                  <Text style={styles.modalTitle}>Edit Order</Text>
+                  {selectedStore && (
+                    <Text style={styles.modalSubtext}>{selectedStore.name}</Text>
+                  )}
+                </View>
               <TouchableOpacity onPress={() => {
                 setCartModalVisible(false);
                 setEditingOrderId(null);
@@ -597,6 +602,7 @@ export default function HomeScreen() {
                 </View>
               </View>
             )}
+            </View>
           </View>
         </View>
       </Modal>
@@ -940,11 +946,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'flex-end',
   },
-  modalContainer: {
+  modalContainerWrapper: {
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     height: '90%',
+    overflow: 'hidden',
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+  },
+  modalContainer: {
+    backgroundColor: '#fff',
+    flex: 1,
     paddingTop: 20,
     display: 'flex',
     flexDirection: 'column',

@@ -11,6 +11,7 @@ import {
   ScrollView,
   Alert,
   Image,
+  TextInput,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -70,6 +71,7 @@ export default function HomeScreen() {
   const { clearCart, addToCart, cart, updateCartItem, removeFromCart, getCartTotal } = useCart();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | OrderStatus>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [viewModalVisible, setViewModalVisible] = useState(false);
   const [cartModalVisible, setCartModalVisible] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -96,8 +98,24 @@ export default function HomeScreen() {
   const allOrders = getOrdersByStatus('all');
   const stats = getOrderStats();
 
+  // Filter orders by search query
+  const searchFilteredOrders = searchQuery.trim()
+    ? filteredOrders.filter(order => {
+        const query = searchQuery.trim().toLowerCase();
+        return (
+          order.storeName.toLowerCase().includes(query) ||
+          order.storeAddress.toLowerCase().includes(query) ||
+          order.id.toLowerCase().includes(query) ||
+          order.items.some(item => 
+            item.productName.toLowerCase().includes(query) ||
+            item.productCode.toLowerCase().includes(query)
+          )
+        );
+      })
+    : filteredOrders;
+
   // Convert Order to display format with itemsCount
-  const displayOrders = filteredOrders.map(order => ({
+  const displayOrders = searchFilteredOrders.map(order => ({
     ...order,
     itemsCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
   }));
@@ -376,6 +394,30 @@ export default function HomeScreen() {
             </TouchableOpacity>
           )}
         />
+      </View>
+
+      {/* Search Bar */}
+      <View style={styles.searchWrapper}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={20} color="#999" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search orders by store, address, ID, or product..."
+            placeholderTextColor="#999"
+            value={searchQuery}
+            onChangeText={(text) => setSearchQuery(text)}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          {searchQuery.trim().length > 0 && (
+            <TouchableOpacity
+              onPress={() => setSearchQuery('')}
+              style={styles.searchClearBtn}
+            >
+              <Ionicons name="close-circle" size={20} color="#999" />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Orders List */}
@@ -694,7 +736,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 14,
+    padding: 10,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -703,15 +745,15 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   statIconContainer: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   statValue: {
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: '800',
     color: '#1a1a2e',
   },
@@ -726,8 +768,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.15)',
     borderRadius: 12,
-    padding: 14,
-    marginTop: 16,
+    padding: 10,
+    marginTop: 12,
   },
   todayTotalLeft: {
     flexDirection: 'row',
@@ -739,7 +781,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.9)',
   },
   todayTotalValue: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
     color: '#fff',
   },
@@ -791,6 +833,33 @@ const styles = StyleSheet.create({
   },
   activeTabBadgeText: {
     color: '#fff',
+  },
+  searchWrapper: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 48,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#1a1a2e',
+  },
+  searchClearBtn: {
+    padding: 4,
   },
   ordersList: {
     padding: 16,

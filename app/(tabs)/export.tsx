@@ -502,7 +502,7 @@ const ExportScreen = () => {
       />
 
       {/* Export Button */}
-      <View style={[styles.exportSection, { paddingBottom: insets.bottom + 16 }]}>
+      <View style={[styles.exportSection, { paddingBottom: insets.bottom + 8 }]}>
         {exportSuccess && (
           <View style={styles.successBanner}>
             <Ionicons name="checkmark-circle" size={20} color="#4caf50" />
@@ -536,15 +536,6 @@ const ExportScreen = () => {
             )}
           </LinearGradient>
         </TouchableOpacity>
-
-        {/* CSV Preview Info */}
-        <View style={styles.csvInfo}>
-          <Ionicons name="information-circle-outline" size={16} color="#888" />
-          <Text style={styles.csvInfoText}>
-            CSV includes: Salesman ID, Store, Products, Prices, Quantities, Totals & Date{'\n'}
-            SQL includes: INSERT statements for orders and order_items tables
-          </Text>
-        </View>
       </View>
     </View>
   );
@@ -557,7 +548,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingBottom: 20,
+    paddingBottom: 16,
     borderBottomLeftRadius: 28,
     borderBottomRightRadius: 28,
     paddingTop: 10,
@@ -567,7 +558,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: 10,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   backBtn: {
     width: 40,
@@ -584,16 +575,16 @@ const styles = StyleSheet.create({
   },
   dateSection: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   dateBox: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.15)',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 12,
-    gap: 10,
+    gap: 8,
   },
   dateText: {
     fontSize: 15,
@@ -609,7 +600,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 14,
+    padding: 10,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -618,15 +609,15 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   statIconContainer: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   statValue: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: '#1a1a2e',
   },
@@ -643,7 +634,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: -10,
     borderRadius: 16,
-    padding: 16,
+    padding: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -653,22 +644,22 @@ const styles = StyleSheet.create({
   grandTotalLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   grandTotalIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     backgroundColor: '#1a73e8',
     justifyContent: 'center',
     alignItems: 'center',
   },
   grandTotalLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#666',
   },
   grandTotalValue: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '800',
     color: '#1a1a2e',
   },
@@ -691,8 +682,8 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 12,
+    paddingTop: 16,
+    paddingBottom: 10,
   },
   sectionTitle: {
     fontSize: 18,
@@ -711,8 +702,8 @@ const styles = StyleSheet.create({
   orderCard: {
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+    padding: 12,
+    marginBottom: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -730,13 +721,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   storeIconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: '#e3f2fd',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   storeDetails: {
     flex: 1,
@@ -776,8 +767,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#f8f9fc',
     borderRadius: 12,
-    padding: 12,
-    marginTop: 14,
+    padding: 10,
+    marginTop: 10,
   },
   summaryItem: {
     flex: 1,
@@ -785,7 +776,7 @@ const styles = StyleSheet.create({
   },
   summaryDivider: {
     width: 1,
-    height: 30,
+    height: 24,
     backgroundColor: '#e0e0e0',
   },
   summaryLabel: {
@@ -802,10 +793,10 @@ const styles = StyleSheet.create({
     color: '#1a73e8',
   },
   itemsList: {
-    marginTop: 14,
+    marginTop: 10,
     borderTopWidth: 1,
     borderTopColor: '#f0f2f5',
-    paddingTop: 14,
+    paddingTop: 10,
   },
   itemsHeader: {
     marginBottom: 10,
@@ -868,7 +859,7 @@ const styles = StyleSheet.create({
   exportSection: {
     backgroundColor: '#fff',
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#f0f2f5',
     shadowColor: '#000',
@@ -882,9 +873,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#e8f5e9',
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderRadius: 12,
-    marginBottom: 12,
+    marginBottom: 10,
     gap: 8,
   },
   successText: {
@@ -905,9 +896,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 18,
-    paddingHorizontal: 20,
-    gap: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    gap: 12,
   },
   exportBtnTextContainer: {
     flex: 1,
@@ -921,18 +912,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
-  },
-  csvInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-    gap: 6,
-  },
-  csvInfoText: {
-    fontSize: 11,
-    color: '#888',
-    textAlign: 'center',
   },
 });
 

@@ -155,6 +155,13 @@ const LoginScreen = () => {
             <Ionicons name="shield-checkmark" size={16} color="#4caf50" />
             <Text style={styles.footerText}>Secure Login</Text>
           </View>
+
+          <View style={styles.signupFooter}>
+            <Text style={styles.signupFooterText}>Don't have an account? </Text>
+            <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
+              <Text style={styles.signupFooterLink}>Sign Up</Text>
+            </TouchableOpacity>
+          </View>
         </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -313,6 +320,21 @@ const styles = StyleSheet.create({
     color: '#666',
     fontSize: 12,
     marginLeft: 6,
+  },
+  signupFooter: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  signupFooterText: {
+    color: '#666',
+    fontSize: 14,
+  },
+  signupFooterLink: {
+    color: '#1a73e8',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 

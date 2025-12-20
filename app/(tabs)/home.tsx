@@ -326,7 +326,10 @@ export default function HomeScreen() {
               <Ionicons name="notifications-outline" size={24} color="#fff" />
               <View style={styles.notifBadge} />
             </TouchableOpacity> */}
-            <TouchableOpacity style={styles.headerBtn}>
+            <TouchableOpacity 
+              style={styles.headerBtn}
+              onPress={() => router.push('/settings')}
+            >
               <Ionicons name="settings-outline" size={24} color="#fff" />
             </TouchableOpacity>
           </View>

@@ -289,7 +289,10 @@ const ProductSelectionScreen = () => {
       visible={storeModalVisible}
       animationType="slide"
       transparent={true}
-      onRequestClose={() => setStoreModalVisible(false)}
+      onRequestClose={() => {
+        setStoreModalVisible(false);
+        setStoreSearch('');
+      }}
       statusBarTranslucent={true}
     >
       <View style={styles.modalOverlay}>
@@ -297,7 +300,10 @@ const ProductSelectionScreen = () => {
           <View style={styles.storeModal}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Select Store</Text>
-            <TouchableOpacity onPress={() => setStoreModalVisible(false)}>
+            <TouchableOpacity onPress={() => {
+              setStoreModalVisible(false);
+              setStoreSearch('');
+            }}>
               <Ionicons name="close" size={24} color="#666" />
             </TouchableOpacity>
           </View>
@@ -325,6 +331,7 @@ const ProductSelectionScreen = () => {
                 showsVerticalScrollIndicator={false}
                 style={styles.storeList}
                 contentContainerStyle={styles.storeListContent}
+                keyboardShouldPersistTaps="handled"
                 renderItem={({ item }) => (
               <TouchableOpacity
                 style={[

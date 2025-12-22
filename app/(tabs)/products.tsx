@@ -254,12 +254,23 @@ const ProductSelectionScreen = () => {
             <Text style={styles.selectedStoreName}>{selectedStore.name}</Text>
             <Text style={styles.selectedStoreAddress}>{selectedStore.address}</Text>
           </View>
-          <TouchableOpacity
-            style={styles.changeStoreBtn}
-            onPress={() => setStoreModalVisible(true)}
-          >
-            <Ionicons name="swap-horizontal" size={18} color="#1a73e8" />
-          </TouchableOpacity>
+          <View style={styles.storeActions}>
+            <TouchableOpacity
+              style={styles.changeStoreBtn}
+              onPress={() => setStoreModalVisible(true)}
+            >
+              <Ionicons name="swap-horizontal" size={18} color="#1a73e8" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.clearStoreBtn}
+              onPress={() => {
+                setSelectedStore(null);
+                clearCart();
+              }}
+            >
+              <Ionicons name="close" size={18} color="#ff5252" />
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <View style={styles.placeholderStore}>
@@ -546,7 +557,7 @@ const ProductSelectionScreen = () => {
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>New Order</Text>
         </View>
-        {renderStoreSelector()}
+        {selectedStore && renderStoreSelector()}
       </LinearGradient>
 
       {/* Product Search & Categories */}
@@ -758,11 +769,23 @@ const styles = StyleSheet.create({
     color: '#888',
     marginTop: 2,
   },
+  storeActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
   changeStoreBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
     backgroundColor: '#e3f2fd',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  clearStoreBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ffebee',
     justifyContent: 'center',
     alignItems: 'center',
   },

@@ -255,6 +255,7 @@ export default function HomeScreen() {
       }
 
       // Location verified - proceed with order update
+      // Map cart items to order items with complete product information
       const orderItems = cart.map(item => ({
         productName: item.product.name,
         productCode: item.product.code,
@@ -263,11 +264,11 @@ export default function HomeScreen() {
         lineTotal: item.product.price * item.quantity,
       }));
 
-      // Update the existing order
+      // Update the existing order with new items and totals
       updateOrder(editingOrderId, {
         storeName: selectedStore.name,
         storeAddress: selectedStore.address,
-        items: orderItems,
+        items: [...orderItems], // Create new array to ensure proper update
         totalAmount: getCartTotal(),
       });
 
@@ -680,6 +681,11 @@ export default function HomeScreen() {
                   {selectedStore && (
                     <Text style={styles.modalSubtext}>{selectedStore.name}</Text>
                   )}
+                  {cart.length > 0 && (
+                    <Text style={styles.modalItemCount}>
+                      {cart.reduce((sum, item) => sum + item.quantity, 0)} {cart.reduce((sum, item) => sum + item.quantity, 0) === 1 ? 'item' : 'items'}
+                    </Text>
+                  )}
                 </View>
               <TouchableOpacity onPress={() => {
                 setCartModalVisible(false);
@@ -718,19 +724,27 @@ export default function HomeScreen() {
                         <Text style={styles.cartItemTotal}>
                           {formatCurrency(item.product.price * item.quantity)}
                         </Text>
-                        <View style={styles.cartQtyControl}>
+                        <View style={styles.cartItemActions}>
+                          <View style={styles.cartQtyControl}>
+                            <TouchableOpacity
+                              style={styles.cartQtyBtn}
+                              onPress={() => updateCart(item.product, -1)}
+                            >
+                              <Ionicons name="remove" size={16} color="#666" />
+                            </TouchableOpacity>
+                            <Text style={styles.cartQtyText}>{item.quantity}</Text>
+                            <TouchableOpacity
+                              style={styles.cartQtyBtn}
+                              onPress={() => updateCart(item.product, 1)}
+                            >
+                              <Ionicons name="add" size={16} color="#666" />
+                            </TouchableOpacity>
+                          </View>
                           <TouchableOpacity
-                            style={styles.cartQtyBtn}
-                            onPress={() => updateCart(item.product, -1)}
+                            style={styles.cartDeleteBtn}
+                            onPress={() => removeFromCart(item.product.id)}
                           >
-                            <Ionicons name="remove" size={16} color="#666" />
-                          </TouchableOpacity>
-                          <Text style={styles.cartQtyText}>{item.quantity}</Text>
-                          <TouchableOpacity
-                            style={styles.cartQtyBtn}
-                            onPress={() => updateCart(item.product, 1)}
-                          >
-                            <Ionicons name="add" size={16} color="#666" />
+                            <Ionicons name="trash-outline" size={18} color="#ff5252" />
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -1146,7 +1160,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    height: '90%',
+    maxHeight: '90%',
     overflow: 'hidden',
     elevation: 10,
     shadowColor: '#000',
@@ -1156,7 +1170,6 @@ const styles = StyleSheet.create({
   },
   modalContainer: {
     backgroundColor: '#fff',
-    flex: 1,
     paddingTop: 20,
     display: 'flex',
     flexDirection: 'column',
@@ -1199,6 +1212,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#1a1a1a',
     marginBottom: 4,
+  },
+  modalItemCount: {
+    fontSize: 13,
+    color: '#1a73e8',
+    marginTop: 4,
+    fontWeight: '600',
   },
   modalSubtext: {
     fontSize: 14,
@@ -1278,7 +1297,6 @@ const styles = StyleSheet.create({
     paddingLeft: 8,
   },
   modalContentWrapper: {
-    flex: 1,
     paddingTop: 20,
     minHeight: 0,
   },
@@ -1293,7 +1311,7 @@ const styles = StyleSheet.create({
   },
   // Cart Modal Styles
   cartList: {
-    flex: 1,
+    maxHeight: 400,
   },
   cartListContent: {
     paddingHorizontal: 20,
@@ -1340,6 +1358,11 @@ const styles = StyleSheet.create({
     color: '#1a73e8',
     marginBottom: 8,
   },
+  cartItemActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   cartQtyControl: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1354,6 +1377,14 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cartDeleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ffebee',
     justifyContent: 'center',
     alignItems: 'center',
   },

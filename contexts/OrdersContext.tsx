@@ -59,7 +59,17 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
 
   const updateOrder = (id: string, updates: Partial<Order>) => {
     setOrders((prev) =>
-      prev.map((order) => (order.id === id ? { ...order, ...updates } : order))
+      prev.map((order) => {
+        if (order.id === id) {
+          // Ensure items array is properly replaced, not merged
+          const updatedOrder = { ...order, ...updates };
+          if (updates.items) {
+            updatedOrder.items = [...updates.items]; // Create new array reference
+          }
+          return updatedOrder;
+        }
+        return order;
+      })
     );
   };
 

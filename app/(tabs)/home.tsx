@@ -14,6 +14,7 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +23,8 @@ import { useRouter, useNavigation } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrders, OrderStatus, Order } from '../../contexts/OrdersContext';
 import { useCart, Product } from '../../contexts/CartContext';
+import * as Location from 'expo-location';
+import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
 
 const { width } = Dimensions.get('window');
 
@@ -30,18 +33,21 @@ interface Store {
   name: string;
   address: string;
   phone: string;
+  latitude: number;
+  longitude: number;
 }
 
 // Sample stores data (same as in products.tsx)
 const stores: Store[] = [
-  { id: '1', name: 'Al-Madina Store', address: 'Main Market, Lahore', phone: '0300-1234567' },
-  { id: '2', name: 'City Mart', address: 'DHA Phase 5', phone: '0300-2345678' },
-  { id: '3', name: 'Super Save', address: 'Gulberg III', phone: '0300-3456789' },
-  { id: '4', name: 'Khan Brothers', address: 'Model Town', phone: '0300-4567890' },
-  { id: '5', name: 'Quick Shop', address: 'Johar Town', phone: '0300-5678901' },
-  { id: '6', name: 'Family Mart', address: 'Bahria Town', phone: '0300-6789012' },
-  { id: '7', name: 'Grocery Palace', address: 'Garden Town', phone: '0300-7890123' },
-  { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234' },
+  { id: '1', name: 'Al-Madina Store', address: 'Main Market, Lahore', phone: '0300-1234567', latitude: 31.5497, longitude: 74.3436 },
+  { id: '2', name: 'City Mart', address: 'DHA Phase 5', phone: '0300-2345678', latitude: 31.4700, longitude: 74.4090 },
+  { id: '3', name: 'Super Save', address: 'Gulberg III', phone: '0300-3456789', latitude: 31.5204, longitude: 74.3587 },
+  { id: '4', name: 'Khan Brothers', address: 'Model Town', phone: '0300-4567890', latitude: 31.4826, longitude: 74.3031 },
+  { id: '5', name: 'Quick Shop', address: 'Johar Town', phone: '0300-5678901', latitude: 31.4697, longitude: 74.2721 },
+  { id: '6', name: 'Family Mart', address: 'Bahria Town', phone: '0300-6789012', latitude: 31.3676, longitude: 74.1951 },
+  { id: '7', name: 'Grocery Palace', address: 'Garden Town', phone: '0300-7890123', latitude: 31.5056, longitude: 74.3370 },
+  { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234', latitude: 31.4897, longitude: 74.2703 },
+  { id: '9', name: 'Swad Premium by Siddique Sons', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.5180, longitude: 74.3600 },
 ];
 
 // Sample products data (same as in products.tsx)
@@ -78,6 +84,7 @@ export default function HomeScreen() {
   const [cartModalVisible, setCartModalVisible] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  const [isCheckingLocation, setIsCheckingLocation] = useState(false);
 
   // Hide bottom tab bar when modals are open
   useEffect(() => {
@@ -171,7 +178,7 @@ export default function HomeScreen() {
     }
   };
 
-  const handleConfirmEditOrder = () => {
+  const handleConfirmEditOrder = async () => {
     if (!selectedStore || cart.length === 0) {
       Alert.alert('Error', 'Please ensure store is selected and cart has items.');
       return;
@@ -182,30 +189,102 @@ export default function HomeScreen() {
       return;
     }
 
-    // Convert cart items to order items format
-    const orderItems = cart.map(item => ({
-      productName: item.product.name,
-      productCode: item.product.code,
-      price: item.product.price,
-      quantity: item.quantity,
-      lineTotal: item.product.price * item.quantity,
-    }));
+    setIsCheckingLocation(true);
 
-    // Update the existing order
-    updateOrder(editingOrderId, {
-      storeName: selectedStore.name,
-      storeAddress: selectedStore.address,
-      items: orderItems,
-      totalAmount: getCartTotal(),
-    });
+    try {
+      // Request location permissions
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Location Permission Required',
+          'Please enable location access to verify you are at the store location.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Location.requestForegroundPermissionsAsync() },
+          ]
+        );
+        setIsCheckingLocation(false);
+        return;
+      }
 
-    // Clear editing state and close modal
-    setEditingOrderId(null);
-    setCartModalVisible(false);
-    clearCart();
-    setSelectedStore(null);
+      // Check if location services are enabled
+      const isLocationEnabled = await Location.hasServicesEnabledAsync();
+      if (!isLocationEnabled) {
+        Alert.alert(
+          'Location Services Disabled',
+          'Please enable location services in your device settings to continue.',
+          [{ text: 'OK' }]
+        );
+        setIsCheckingLocation(false);
+        return;
+      }
 
-    Alert.alert('Success', 'Order updated successfully!');
+      // Get current location
+      const location = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const userLat = location.coords.latitude;
+      const userLon = location.coords.longitude;
+      const storeLat = selectedStore.latitude;
+      const storeLon = selectedStore.longitude;
+
+      // Check if user is within 100 meters of the store (geofence radius)
+      const GEOFENCE_RADIUS_METERS = 100;
+      const isWithinGeofence = isWithinRadius(
+        userLat,
+        userLon,
+        storeLat,
+        storeLon,
+        GEOFENCE_RADIUS_METERS
+      );
+
+      if (!isWithinGeofence) {
+        const distanceMeters = calculateDistance(userLat, userLon, storeLat, storeLon);
+        const distance = formatDistance(distanceMeters);
+        Alert.alert(
+          'Location Mismatch',
+          `You are not at the store location. You are approximately ${distance} away from ${selectedStore.name}.\n\nPlease be within 100 meters of the store to update this order.`,
+          [{ text: 'OK' }]
+        );
+        setIsCheckingLocation(false);
+        return;
+      }
+
+      // Location verified - proceed with order update
+      const orderItems = cart.map(item => ({
+        productName: item.product.name,
+        productCode: item.product.code,
+        price: item.product.price,
+        quantity: item.quantity,
+        lineTotal: item.product.price * item.quantity,
+      }));
+
+      // Update the existing order
+      updateOrder(editingOrderId, {
+        storeName: selectedStore.name,
+        storeAddress: selectedStore.address,
+        items: orderItems,
+        totalAmount: getCartTotal(),
+      });
+
+      // Clear editing state and close modal
+      setEditingOrderId(null);
+      setCartModalVisible(false);
+      clearCart();
+      setSelectedStore(null);
+
+      Alert.alert('Success', 'Order updated successfully!');
+    } catch (error) {
+      console.error('Location error:', error);
+      Alert.alert(
+        'Location Error',
+        'Unable to get your location. Please ensure location services are enabled and try again.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsCheckingLocation(false);
+    }
   };
 
   const handleSubmitOrder = (orderId: string) => {
@@ -643,13 +722,23 @@ export default function HomeScreen() {
                   <TouchableOpacity
                     style={styles.confirmBtn}
                     onPress={handleConfirmEditOrder}
+                    disabled={isCheckingLocation}
                   >
                     <LinearGradient
-                      colors={['#1a73e8', '#0d47a1']}
+                      colors={isCheckingLocation ? ['#9e9e9e', '#757575'] : ['#1a73e8', '#0d47a1']}
                       style={styles.confirmBtnGradient}
                     >
-                      <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-                      <Text style={styles.confirmBtnText}>Update Order</Text>
+                      {isCheckingLocation ? (
+                        <>
+                          <ActivityIndicator size="small" color="#fff" />
+                          <Text style={styles.confirmBtnText}>Verifying Location...</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+                          <Text style={styles.confirmBtnText}>Update Order</Text>
+                        </>
+                      )}
                     </LinearGradient>
                   </TouchableOpacity>
                 </View>

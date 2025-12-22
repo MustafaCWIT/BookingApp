@@ -38,6 +38,13 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to verify you are at the store when placing orders.",
+          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to verify you are at the store when placing orders."
+        }
       ]
     ],
     "experiments": {

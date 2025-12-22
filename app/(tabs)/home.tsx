@@ -173,12 +173,34 @@ export default function HomeScreen() {
     const newQuantity = currentQuantity + delta;
     
     if (newQuantity <= 0) {
+      // If editing an order and this is the last item, prevent deletion
+      if (editingOrderId && cart.length === 1) {
+        Alert.alert(
+          'Cannot Delete Last Item',
+          'An order must have at least one item. If you want to delete this order, please use the delete button on the order card.',
+          [{ text: 'OK' }]
+        );
+        return;
+      }
       removeFromCart(product.id);
     } else if (currentQuantity === 0 && delta > 0) {
       addToCart(product, delta);
     } else {
       updateCartItem(product.id, newQuantity);
     }
+  };
+
+  const handleDeleteCartItem = (productId: string) => {
+    // If editing an order and this is the last item, prevent deletion
+    if (editingOrderId && cart.length === 1) {
+      Alert.alert(
+        'Cannot Delete Last Item',
+        'An order must have at least one item. If you want to delete this order, please use the delete button on the order card.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+    removeFromCart(productId);
   };
 
   const handleConfirmEditOrder = async () => {
@@ -678,7 +700,9 @@ export default function HomeScreen() {
                 <View>
                   <Text style={styles.modalTitle}>Edit Order</Text>
                   {selectedStore && (
-                    <Text style={styles.modalSubtext}>{selectedStore.name}</Text>
+                    <Text style={styles.modalSubtext}>
+                      {selectedStore.name} • {cart.reduce((sum, item) => sum + item.quantity, 0)} Items
+                    </Text>
                   )}
                 </View>
               <TouchableOpacity onPress={() => {
@@ -715,23 +739,31 @@ export default function HomeScreen() {
                         </Text>
                       </View>
                       <View style={styles.cartItemRight}>
-                        <Text style={styles.cartItemTotal}>
-                          {formatCurrency(item.product.price * item.quantity)}
-                        </Text>
-                        <View style={styles.cartQtyControl}>
-                          <TouchableOpacity
-                            style={styles.cartQtyBtn}
-                            onPress={() => updateCart(item.product, -1)}
-                          >
-                            <Ionicons name="remove" size={16} color="#666" />
-                          </TouchableOpacity>
-                          <Text style={styles.cartQtyText}>{item.quantity}</Text>
-                          <TouchableOpacity
-                            style={styles.cartQtyBtn}
-                            onPress={() => updateCart(item.product, 1)}
-                          >
-                            <Ionicons name="add" size={16} color="#666" />
-                          </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.cartDeleteBtn}
+                          onPress={() => handleDeleteCartItem(item.product.id)}
+                        >
+                          <Ionicons name="trash-outline" size={18} color="#ff5252" />
+                        </TouchableOpacity>
+                        <View style={styles.cartItemRightContent}>
+                          <Text style={styles.cartItemTotal}>
+                            {formatCurrency(item.product.price * item.quantity)}
+                          </Text>
+                          <View style={styles.cartQtyControl}>
+                            <TouchableOpacity
+                              style={styles.cartQtyBtn}
+                              onPress={() => updateCart(item.product, -1)}
+                            >
+                              <Ionicons name="remove" size={16} color="#666" />
+                            </TouchableOpacity>
+                            <Text style={styles.cartQtyText}>{item.quantity}</Text>
+                            <TouchableOpacity
+                              style={styles.cartQtyBtn}
+                              onPress={() => updateCart(item.product, 1)}
+                            >
+                              <Ionicons name="add" size={16} color="#666" />
+                            </TouchableOpacity>
+                          </View>
                         </View>
                       </View>
                     </View>
@@ -1332,7 +1364,20 @@ const styles = StyleSheet.create({
   },
   cartItemRight: {
     alignItems: 'flex-end',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
+    gap: 8,
+  },
+  cartDeleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ffebee',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cartItemRightContent: {
+    alignItems: 'flex-end',
+    gap: 8,
   },
   cartItemTotal: {
     fontSize: 16,

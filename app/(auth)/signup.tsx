@@ -128,7 +128,7 @@ const SignupScreen = () => {
             <Ionicons name="person-add" size={48} color="#1a73e8" />
           </View>
           <Text style={styles.appTitle}>Create Account</Text>
-          <Text style={styles.appSubtitle}>Join SalesOrder Pro Today</Text>
+          {/* <Text style={styles.appSubtitle}>Join SalesOrder Pro Today</Text> */}
         </View>
       </LinearGradient>
 
@@ -143,8 +143,8 @@ const SignupScreen = () => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
-            <Text style={styles.welcomeText}>Get Started</Text>
-            <Text style={styles.instructionText}>Create your account to begin</Text>
+            {/* <Text style={styles.welcomeText}>Get Started</Text>
+            <Text style={styles.instructionText}>Create your account to begin</Text> */}
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Salesman ID *</Text>
@@ -294,15 +294,15 @@ const SignupScreen = () => {
 
             <View style={styles.footer}>
               <Text style={styles.footerText}>Already have an account? </Text>
-              <TouchableOpacity onPress={() => router.push('/(auth)/login')}>
+              <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
                 <Text style={styles.footerLink}>Sign In</Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.securityFooter}>
+            {/* <View style={styles.securityFooter}>
               <Ionicons name="shield-checkmark" size={16} color="#4caf50" />
               <Text style={styles.securityFooterText}>Your data is secure</Text>
-            </View>
+            </View> */}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

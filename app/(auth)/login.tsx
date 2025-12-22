@@ -69,8 +69,8 @@ const LoginScreen = () => {
           <View style={styles.iconCircle}>
             <Ionicons name="cart" size={48} color="#1a73e8" />
           </View>
-          <Text style={styles.appTitle}>SalesOrder Pro</Text>
-          <Text style={styles.appSubtitle}>Streamline Your Daily Orders</Text>
+          <Text style={styles.appTitle}>VBWIT</Text>
+          {/* <Text style={styles.appSubtitle}>Streamline Your Daily Orders</Text> */}
         </View>
       </LinearGradient>
 
@@ -86,7 +86,7 @@ const LoginScreen = () => {
         >
           <View style={styles.card}>
           <Text style={styles.welcomeText}>Welcome Back!</Text>
-          <Text style={styles.instructionText}>Sign in to continue</Text>
+          {/* <Text style={styles.instructionText}>Sign in to continue</Text> */}
 
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Salesman ID</Text>
@@ -135,9 +135,9 @@ const LoginScreen = () => {
             {errors.pin ? <Text style={styles.errorText}>{errors.pin}</Text> : null}
           </View>
 
-          <TouchableOpacity style={styles.forgotPin}>
+          {/* <TouchableOpacity style={styles.forgotPin}>
             <Text style={styles.forgotPinText}>Forgot PIN?</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
 
           <TouchableOpacity onPress={handleLogin} activeOpacity={0.8}>
             <LinearGradient
@@ -151,14 +151,14 @@ const LoginScreen = () => {
             </LinearGradient>
           </TouchableOpacity>
 
-          <View style={styles.footer}>
+          {/* <View style={styles.footer}>
             <Ionicons name="shield-checkmark" size={16} color="#4caf50" />
             <Text style={styles.footerText}>Secure Login</Text>
-          </View>
+          </View> */}
 
           <View style={styles.signupFooter}>
             <Text style={styles.signupFooterText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
+            <TouchableOpacity onPress={() => router.replace('/(auth)/signup')}>
               <Text style={styles.signupFooterLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>

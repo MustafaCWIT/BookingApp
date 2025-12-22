@@ -47,7 +47,8 @@ const stores: Store[] = [
   { id: '6', name: 'Family Mart', address: 'Bahria Town', phone: '0300-6789012', latitude: 31.3676, longitude: 74.1951 },
   { id: '7', name: 'Grocery Palace', address: 'Garden Town', phone: '0300-7890123', latitude: 31.5056, longitude: 74.3370 },
   { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234', latitude: 31.4897, longitude: 74.2703 },
-  { id: '9', name: 'Swad Premium by Siddique Sons', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.5180, longitude: 74.3600 },
+  { id: '9', name: 'Dastgeer', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.51336756259097, longitude: 74.34978207370996 },
+  { id: '10', name: 'Decent Department Store', address: 'Lahore, Pakistan', phone: '0300-0123456', latitude: 31.519932126081194, longitude: 74.32119184857294 },
 ];
 
 // Sample products data (same as in products.tsx)

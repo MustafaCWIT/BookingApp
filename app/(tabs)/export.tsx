@@ -473,7 +473,7 @@ const ExportScreen = () => {
       />
 
       {/* Export Button */}
-      <View style={[styles.exportSection, { paddingBottom: insets.bottom + 8 }]}>
+      <View style={[styles.exportSection, { paddingBottom: insets.bottom + 2 }]}>
         {exportSuccess && (
           <View style={styles.successBanner}>
             <Ionicons name="checkmark-circle" size={20} color="#4caf50" />
@@ -494,15 +494,14 @@ const ExportScreen = () => {
             end={{ x: 1, y: 0 }}
           >
             {isExporting ? (
-              <ActivityIndicator color="#fff" size="small" />
+              <>
+                <ActivityIndicator color="#fff" size="small" />
+                <Text style={styles.exportBtnText}>Exporting...</Text>
+              </>
             ) : (
               <>
-                <Ionicons name="download-outline" size={24} color="#fff" />
-                <View style={styles.exportBtnTextContainer}>
-                  <Text style={styles.exportBtnTitle}>Export Today's Orders</Text>
-                  <Text style={styles.exportBtnSubtitle}>Download CSV with SQL queries</Text>
-                </View>
-                <Ionicons name="share-outline" size={22} color="#fff" />
+                <Ionicons name="download-outline" size={18} color="#fff" />
+                <Text style={styles.exportBtnText}>Export Orders</Text>
               </>
             )}
           </LinearGradient>
@@ -546,7 +545,7 @@ const styles = StyleSheet.create({
   },
   dateSection: {
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   dateBox: {
     flexDirection: 'row',
@@ -565,7 +564,7 @@ const styles = StyleSheet.create({
   statsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
   statCard: {
     flex: 1,
@@ -602,10 +601,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: '#fff',
-    marginHorizontal: 16,
+    marginHorizontal: 20,
     marginTop: -10,
     borderRadius: 16,
-    padding: 12,
+    padding: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -653,8 +652,8 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 10,
+    paddingTop: 20,
+    paddingBottom: 12,
   },
   sectionTitle: {
     fontSize: 18,
@@ -667,14 +666,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   ordersList: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
   },
   orderCard: {
     backgroundColor: '#fff',
     borderRadius: 16,
-    padding: 12,
-    marginBottom: 10,
+    padding: 14,
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -828,16 +827,8 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   exportSection: {
-    backgroundColor: '#fff',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#f0f2f5',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    elevation: 10,
   },
   successBanner: {
     flexDirection: 'row',
@@ -845,8 +836,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#e8f5e9',
     paddingVertical: 10,
-    borderRadius: 12,
-    marginBottom: 10,
+    borderRadius: 10,
+    marginBottom: 12,
     gap: 8,
   },
   successText: {
@@ -855,34 +846,28 @@ const styles = StyleSheet.create({
     color: '#4caf50',
   },
   exportBtn: {
-    borderRadius: 16,
+    borderRadius: 10,
     overflow: 'hidden',
     shadowColor: '#4caf50',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
+    alignSelf: 'center',
   },
   exportBtnGradient: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    gap: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    gap: 8,
+    minWidth: 140,
   },
-  exportBtnTextContainer: {
-    flex: 1,
-  },
-  exportBtnTitle: {
-    fontSize: 17,
-    fontWeight: '700',
+  exportBtnText: {
+    fontSize: 15,
+    fontWeight: '600',
     color: '#fff',
-  },
-  exportBtnSubtitle: {
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 2,
   },
 });
 

@@ -228,7 +228,7 @@ const ProductSelectionScreen = () => {
       // Navigate to home screen
       router.push('/(tabs)/home');
     } catch (error) {
-      console.error('Location error:', error);
+      // console.error('Location error:', error);
       Alert.alert(
         'Location Error',
         'Unable to get your location. Please ensure location services are enabled and try again.',

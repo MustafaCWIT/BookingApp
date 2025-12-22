@@ -48,6 +48,8 @@ const stores: Store[] = [
   { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234', latitude: 31.4897, longitude: 74.2703 },
   { id: '9', name: 'Dastgeer', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.51336756259097, longitude: 74.34978207370996 },
   { id: '10', name: 'Decent Department Store', address: 'Lahore, Pakistan', phone: '0300-0123456', latitude: 31.519932126081194, longitude: 74.32119184857294 },
+  { id: '11', name: 'Jalal Sons', address: 'Lahore, Pakistan', phone: '0300-1123456', latitude: 31.5200, longitude: 74.3500 },
+  { id: '12', name: 'Imtiaz', address: 'Lahore, Pakistan', phone: '0300-1223456', latitude: 31.5100, longitude: 74.3400 },
 ];
 
 const products: Product[] = [

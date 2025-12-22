@@ -49,6 +49,8 @@ const stores: Store[] = [
   { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234', latitude: 31.4897, longitude: 74.2703 },
   { id: '9', name: 'Dastgeer', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.51336756259097, longitude: 74.34978207370996 },
   { id: '10', name: 'Decent Department Store', address: 'Lahore, Pakistan', phone: '0300-0123456', latitude: 31.519932126081194, longitude: 74.32119184857294 },
+  { id: '11', name: 'Jalal Sons', address: 'Lahore, Pakistan', phone: '0300-1123456', latitude: 31.5200, longitude: 74.3500 },
+  { id: '12', name: 'Imtiaz', address: 'Lahore, Pakistan', phone: '0300-1223456', latitude: 31.5100, longitude: 74.3400 },
 ];
 
 // Sample products data (same as in products.tsx)
@@ -305,6 +307,24 @@ export default function HomeScreen() {
     );
   };
 
+  const handleDeleteOrder = (orderId: string) => {
+    Alert.alert(
+      'Delete Order',
+      'Are you sure you want to delete this order? This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            deleteOrder(orderId);
+            Alert.alert('Success', 'Order deleted successfully!');
+          },
+        },
+      ]
+    );
+  };
+
   const renderStatCard = (
     icon: string,
     label: string,
@@ -372,24 +392,27 @@ export default function HomeScreen() {
               style={styles.actionBtn}
               onPress={() => handleEditOrder(item)}
             >
-              <Ionicons name="create-outline" size={18} color="#1a73e8" />
-              <Text style={styles.actionText}>Edit</Text>
+              <Ionicons name="create-outline" size={20} color="#1a73e8" />
             </TouchableOpacity>
           )}
           <TouchableOpacity 
             style={styles.actionBtn}
             onPress={() => handleViewOrder(item)}
           >
-            <Ionicons name="eye-outline" size={18} color="#666" />
-            <Text style={[styles.actionText, { color: '#666' }]}>View</Text>
+            <Ionicons name="eye-outline" size={20} color="#666" />
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.actionBtn, styles.deleteBtn]}
+            onPress={() => handleDeleteOrder(item.id)}
+          >
+            <Ionicons name="trash-outline" size={20} color="#ff5252" />
           </TouchableOpacity>
           {item.status === 'draft' && (
             <TouchableOpacity 
               style={[styles.actionBtn, styles.submitBtn]}
               onPress={() => handleSubmitOrder(item.id)}
             >
-              <Ionicons name="send" size={16} color="#fff" />
-              <Text style={[styles.actionText, { color: '#fff' }]}>Submit</Text>
+              <Ionicons name="checkmark-circle" size={20} color="#fff" />
             </TouchableOpacity>
           )}
         </View>
@@ -1061,22 +1084,25 @@ const styles = StyleSheet.create({
   },
   cardActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     alignItems: 'center',
     marginTop: 14,
-    gap: 12,
+    gap: 8,
   },
   actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#f5f7fa',
-    gap: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   submitBtn: {
     backgroundColor: '#1a73e8',
+  },
+  deleteBtn: {
+    backgroundColor: '#ffebee',
   },
   actionText: {
     fontSize: 12,

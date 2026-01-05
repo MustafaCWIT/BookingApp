@@ -25,34 +25,11 @@ import { useOrders, OrderStatus, Order } from '../../contexts/OrdersContext';
 import { useCart, Product } from '../../contexts/CartContext';
 import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
+import { useStores, Store } from '../../contexts/StoresContext';
 
 const { width } = Dimensions.get('window');
 
-interface Store {
-  id: string;
-  name: string;
-  address: string;
-  phone: string;
-  latitude: number;
-  longitude: number;
-}
-
-// Sample stores data (same as in products.tsx)
-const stores: Store[] = [
-  { id: '1', name: 'Al-Madina Store', address: 'Main Market, Lahore', phone: '0300-1234567', latitude: 31.5497, longitude: 74.3436 },
-  { id: '2', name: 'City Mart', address: 'DHA Phase 5', phone: '0300-2345678', latitude: 31.4700, longitude: 74.4090 },
-  { id: '3', name: 'Super Save', address: 'Gulberg III', phone: '0300-3456789', latitude: 31.5204, longitude: 74.3587 },
-  { id: '4', name: 'Khan Brothers', address: 'Model Town', phone: '0300-4567890', latitude: 31.4826, longitude: 74.3031 },
-  { id: '5', name: 'Quick Shop', address: 'Johar Town', phone: '0300-5678901', latitude: 31.4697, longitude: 74.2721 },
-  { id: '6', name: 'Family Mart', address: 'Bahria Town', phone: '0300-6789012', latitude: 31.3676, longitude: 74.1951 },
-  { id: '7', name: 'Grocery Palace', address: 'Garden Town', phone: '0300-7890123', latitude: 31.5056, longitude: 74.3370 },
-  { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234', latitude: 31.4897, longitude: 74.2703 },
-  { id: '9', name: 'Dastgeer', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.51336756259097, longitude: 74.34978207370996 },
-  { id: '10', name: 'Decent Department Store', address: 'Lahore, Pakistan', phone: '0300-0123456', latitude: 31.519932126081194, longitude: 74.32119184857294 },
-  { id: '11', name: 'Jalal Sons', address: 'Lahore, Pakistan', phone: '0300-1123456', latitude: 31.5200, longitude: 74.3500 },
-  { id: '12', name: 'Imtiaz', address: 'Lahore, Pakistan', phone: '0300-1223456', latitude: 31.5100, longitude: 74.3400 },
-];
-
+// Store interface is imported from StoresContext
 // Sample products data (same as in products.tsx)
 const products: Product[] = [
   { id: '1', name: 'Nestle Milk Pack', code: 'NMP-001', price: 250, image: 'https://via.placeholder.com/100/1a73e8/ffffff?text=Milk', category: 'Dairy', stock: 50 },
@@ -80,6 +57,8 @@ export default function HomeScreen() {
   const { salesmanId, salesmanName } = useAuth();
   const { getOrdersByStatus, getOrderStats, updateOrder, orders, deleteOrder } = useOrders();
   const { clearCart, addToCart, cart, updateCartItem, removeFromCart, getCartTotal } = useCart();
+  const { getAllStores } = useStores();
+  const stores = getAllStores();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | OrderStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,13 +75,13 @@ export default function HomeScreen() {
       tabBarStyle: isModalOpen
         ? { display: 'none' }
         : {
-            backgroundColor: '#fff',
-            borderTopWidth: 1,
-            borderTopColor: '#e8ecf4',
-            height: 70,
-            paddingBottom: 12,
-            paddingTop: 8,
-          },
+          backgroundColor: '#fff',
+          borderTopWidth: 1,
+          borderTopColor: '#e8ecf4',
+          height: 70,
+          paddingBottom: 12,
+          paddingTop: 8,
+        },
     });
   }, [viewModalVisible, cartModalVisible, navigation]);
 
@@ -113,17 +92,17 @@ export default function HomeScreen() {
   // Filter orders by search query
   const searchFilteredOrders = searchQuery.trim()
     ? filteredOrders.filter(order => {
-        const query = searchQuery.trim().toLowerCase();
-        return (
-          order.storeName.toLowerCase().includes(query) ||
-          order.storeAddress.toLowerCase().includes(query) ||
-          order.id.toLowerCase().includes(query) ||
-          order.items.some(item => 
-            item.productName.toLowerCase().includes(query) ||
-            item.productCode.toLowerCase().includes(query)
-          )
-        );
-      })
+      const query = searchQuery.trim().toLowerCase();
+      return (
+        order.storeName.toLowerCase().includes(query) ||
+        order.storeAddress.toLowerCase().includes(query) ||
+        order.id.toLowerCase().includes(query) ||
+        order.items.some(item =>
+          item.productName.toLowerCase().includes(query) ||
+          item.productCode.toLowerCase().includes(query)
+        )
+      );
+    })
     : filteredOrders;
 
   // Convert Order to display format with itemsCount
@@ -144,7 +123,7 @@ export default function HomeScreen() {
   const handleEditOrder = (order: Order) => {
     // Find the store from the order
     const store = stores.find((s: Store) => s.name === order.storeName && s.address === order.storeAddress);
-    
+
     if (!store) {
       Alert.alert('Error', 'Store not found. Cannot edit this order.');
       return;
@@ -171,7 +150,7 @@ export default function HomeScreen() {
   const updateCart = (product: Product, delta: number) => {
     const currentQuantity = cart.find(item => item.product.id === product.id)?.quantity || 0;
     const newQuantity = currentQuantity + delta;
-    
+
     if (newQuantity <= 0) {
       // If editing an order and this is the last item, prevent deletion
       if (editingOrderId && cart.length === 1) {
@@ -410,27 +389,27 @@ export default function HomeScreen() {
 
         <View style={styles.cardActions}>
           {item.status === 'draft' && (
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.actionBtn}
               onPress={() => handleEditOrder(item)}
             >
               <Ionicons name="create-outline" size={20} color="#1a73e8" />
             </TouchableOpacity>
           )}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.actionBtn}
             onPress={() => handleViewOrder(item)}
           >
             <Ionicons name="eye-outline" size={20} color="#666" />
           </TouchableOpacity>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.actionBtn, styles.deleteBtn]}
             onPress={() => handleDeleteOrder(item.id)}
           >
             <Ionicons name="trash-outline" size={20} color="#ff5252" />
           </TouchableOpacity>
           {item.status === 'draft' && (
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.actionBtn, styles.submitBtn]}
               onPress={() => handleSubmitOrder(item.id)}
             >
@@ -450,13 +429,13 @@ export default function HomeScreen() {
   ];
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
-      
+
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerTop}>
@@ -475,7 +454,7 @@ export default function HomeScreen() {
               <Ionicons name="notifications-outline" size={24} color="#fff" />
               <View style={styles.notifBadge} />
             </TouchableOpacity> */}
-            <TouchableOpacity 
+            <TouchableOpacity
               style={styles.headerBtn}
               onPress={() => router.push('/settings')}
             >
@@ -569,8 +548,8 @@ export default function HomeScreen() {
       />
 
       {/* FAB - New Order */}
-      <TouchableOpacity 
-        style={styles.fab} 
+      <TouchableOpacity
+        style={styles.fab}
         activeOpacity={0.8}
         onPress={() => {
           // Clear cart and selected store before navigating to products screen
@@ -602,79 +581,79 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               </View>
 
-            {selectedOrder && (
-              <View style={styles.modalContentWrapper}>
-                <ScrollView 
-                  style={styles.modalScrollView}
-                  contentContainerStyle={styles.modalScrollContent}
-                  showsVerticalScrollIndicator={true}
-                >
-                  {/* Store Info */}
-                  <View style={styles.modalSection}>
-                    <View style={styles.modalSectionHeader}>
-                      <Ionicons name="storefront" size={20} color="#1a73e8" />
-                      <Text style={styles.modalSectionTitle}>Store Information</Text>
-                    </View>
-                    <Text style={styles.modalText}>{selectedOrder.storeName}</Text>
-                    <Text style={styles.modalSubtext}>{selectedOrder.storeAddress}</Text>
-                  </View>
-
-                  {/* Order Info */}
-                  <View style={styles.modalSection}>
-                    <View style={styles.modalSectionHeader}>
-                      <Ionicons name="information-circle" size={20} color="#1a73e8" />
-                      <Text style={styles.modalSectionTitle}>Order Information</Text>
-                    </View>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.modalLabel}>Order ID:</Text>
-                      <Text style={styles.modalValue}>{selectedOrder.id}</Text>
-                    </View>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.modalLabel}>Date:</Text>
-                      <Text style={styles.modalValue}>{selectedOrder.date}</Text>
-                    </View>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.modalLabel}>Time:</Text>
-                      <Text style={styles.modalValue}>{selectedOrder.time}</Text>
-                    </View>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.modalLabel}>Status:</Text>
-                      <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
-                        <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
-                          {statusConfig[selectedOrder.status].label}
-                        </Text>
+              {selectedOrder && (
+                <View style={styles.modalContentWrapper}>
+                  <ScrollView
+                    style={styles.modalScrollView}
+                    contentContainerStyle={styles.modalScrollContent}
+                    showsVerticalScrollIndicator={true}
+                  >
+                    {/* Store Info */}
+                    <View style={styles.modalSection}>
+                      <View style={styles.modalSectionHeader}>
+                        <Ionicons name="storefront" size={20} color="#1a73e8" />
+                        <Text style={styles.modalSectionTitle}>Store Information</Text>
                       </View>
+                      <Text style={styles.modalText}>{selectedOrder.storeName}</Text>
+                      <Text style={styles.modalSubtext}>{selectedOrder.storeAddress}</Text>
                     </View>
-                  </View>
 
-                  {/* Order Items */}
-                  <View style={styles.modalSection}>
-                    <View style={styles.modalSectionHeader}>
-                      <Ionicons name="cube" size={20} color="#1a73e8" />
-                      <Text style={styles.modalSectionTitle}>Order Items ({selectedOrder.items.length})</Text>
-                    </View>
-                    {selectedOrder.items.map((item, index) => (
-                      <View key={index} style={styles.modalItemRow}>
-                        <View style={styles.modalItemLeft}>
-                          <Text style={styles.modalItemName}>{item.productName}</Text>
-                          <Text style={styles.modalItemCode}>{item.productCode}</Text>
-                        </View>
-                        <View style={styles.modalItemRight}>
-                          <Text style={styles.modalItemQty}>{item.quantity} × {formatCurrency(item.price)}</Text>
-                          <Text style={styles.modalItemTotal}>{formatCurrency(item.lineTotal)}</Text>
+                    {/* Order Info */}
+                    <View style={styles.modalSection}>
+                      <View style={styles.modalSectionHeader}>
+                        <Ionicons name="information-circle" size={20} color="#1a73e8" />
+                        <Text style={styles.modalSectionTitle}>Order Information</Text>
+                      </View>
+                      <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Order ID:</Text>
+                        <Text style={styles.modalValue}>{selectedOrder.id}</Text>
+                      </View>
+                      <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Date:</Text>
+                        <Text style={styles.modalValue}>{selectedOrder.date}</Text>
+                      </View>
+                      <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Time:</Text>
+                        <Text style={styles.modalValue}>{selectedOrder.time}</Text>
+                      </View>
+                      <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Status:</Text>
+                        <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
+                          <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
+                            {statusConfig[selectedOrder.status].label}
+                          </Text>
                         </View>
                       </View>
-                    ))}
-                  </View>
-                </ScrollView>
+                    </View>
 
-                {/* Total - Always Visible at Bottom */}
-                <View style={[styles.modalTotalSection, { paddingBottom: insets.bottom + 16 }]}>
-                  <Text style={styles.modalTotalLabel}>Total Amount</Text>
-                  <Text style={styles.modalTotalValue}>{formatCurrency(selectedOrder.totalAmount)}</Text>
+                    {/* Order Items */}
+                    <View style={styles.modalSection}>
+                      <View style={styles.modalSectionHeader}>
+                        <Ionicons name="cube" size={20} color="#1a73e8" />
+                        <Text style={styles.modalSectionTitle}>Order Items ({selectedOrder.items.length})</Text>
+                      </View>
+                      {selectedOrder.items.map((item, index) => (
+                        <View key={index} style={styles.modalItemRow}>
+                          <View style={styles.modalItemLeft}>
+                            <Text style={styles.modalItemName}>{item.productName}</Text>
+                            <Text style={styles.modalItemCode}>{item.productCode}</Text>
+                          </View>
+                          <View style={styles.modalItemRight}>
+                            <Text style={styles.modalItemQty}>{item.quantity} × {formatCurrency(item.price)}</Text>
+                            <Text style={styles.modalItemTotal}>{formatCurrency(item.lineTotal)}</Text>
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  </ScrollView>
+
+                  {/* Total - Always Visible at Bottom */}
+                  <View style={[styles.modalTotalSection, { paddingBottom: insets.bottom + 16 }]}>
+                    <Text style={styles.modalTotalLabel}>Total Amount</Text>
+                    <Text style={styles.modalTotalValue}>{formatCurrency(selectedOrder.totalAmount)}</Text>
+                  </View>
                 </View>
-              </View>
-            )}
+              )}
             </View>
           </View>
         </View>
@@ -705,101 +684,101 @@ export default function HomeScreen() {
                     </Text>
                   )}
                 </View>
-              <TouchableOpacity onPress={() => {
-                setCartModalVisible(false);
-                setEditingOrderId(null);
-                clearCart();
-                setSelectedStore(null);
-              }}>
-                <Ionicons name="close" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
-
-            {cart.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="cart-outline" size={64} color="#ccc" />
-                <Text style={styles.emptyText}>Cart is empty</Text>
+                <TouchableOpacity onPress={() => {
+                  setCartModalVisible(false);
+                  setEditingOrderId(null);
+                  clearCart();
+                  setSelectedStore(null);
+                }}>
+                  <Ionicons name="close" size={24} color="#666" />
+                </TouchableOpacity>
               </View>
-            ) : (
-              <View style={styles.modalContentWrapper}>
-                <FlatList
-                  data={cart}
-                  keyExtractor={(item) => item.product.id}
-                  showsVerticalScrollIndicator={false}
-                  style={styles.cartList}
-                  contentContainerStyle={styles.cartListContent}
-                  renderItem={({ item }) => (
-                    <View style={styles.cartItem}>
-                      <Image source={{ uri: item.product.image }} style={styles.cartItemImage} />
-                      <View style={styles.cartItemInfo}>
-                        <Text style={styles.cartItemName}>{item.product.name}</Text>
-                        <Text style={styles.cartItemCode}>{item.product.code}</Text>
-                        <Text style={styles.cartItemPrice}>
-                          {formatCurrency(item.product.price)} × {item.quantity}
-                        </Text>
-                      </View>
-                      <View style={styles.cartItemRight}>
-                        <TouchableOpacity
-                          style={styles.cartDeleteBtn}
-                          onPress={() => handleDeleteCartItem(item.product.id)}
-                        >
-                          <Ionicons name="trash-outline" size={18} color="#ff5252" />
-                        </TouchableOpacity>
-                        <View style={styles.cartItemRightContent}>
-                          <Text style={styles.cartItemTotal}>
-                            {formatCurrency(item.product.price * item.quantity)}
+
+              {cart.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Ionicons name="cart-outline" size={64} color="#ccc" />
+                  <Text style={styles.emptyText}>Cart is empty</Text>
+                </View>
+              ) : (
+                <View style={styles.modalContentWrapper}>
+                  <FlatList
+                    data={cart}
+                    keyExtractor={(item) => item.product.id}
+                    showsVerticalScrollIndicator={false}
+                    style={styles.cartList}
+                    contentContainerStyle={styles.cartListContent}
+                    renderItem={({ item }) => (
+                      <View style={styles.cartItem}>
+                        <Image source={{ uri: item.product.image }} style={styles.cartItemImage} />
+                        <View style={styles.cartItemInfo}>
+                          <Text style={styles.cartItemName}>{item.product.name}</Text>
+                          <Text style={styles.cartItemCode}>{item.product.code}</Text>
+                          <Text style={styles.cartItemPrice}>
+                            {formatCurrency(item.product.price)} × {item.quantity}
                           </Text>
-                          <View style={styles.cartQtyControl}>
-                            <TouchableOpacity
-                              style={styles.cartQtyBtn}
-                              onPress={() => updateCart(item.product, -1)}
-                            >
-                              <Ionicons name="remove" size={16} color="#666" />
-                            </TouchableOpacity>
-                            <Text style={styles.cartQtyText}>{item.quantity}</Text>
-                            <TouchableOpacity
-                              style={styles.cartQtyBtn}
-                              onPress={() => updateCart(item.product, 1)}
-                            >
-                              <Ionicons name="add" size={16} color="#666" />
-                            </TouchableOpacity>
+                        </View>
+                        <View style={styles.cartItemRight}>
+                          <TouchableOpacity
+                            style={styles.cartDeleteBtn}
+                            onPress={() => handleDeleteCartItem(item.product.id)}
+                          >
+                            <Ionicons name="trash-outline" size={18} color="#ff5252" />
+                          </TouchableOpacity>
+                          <View style={styles.cartItemRightContent}>
+                            <Text style={styles.cartItemTotal}>
+                              {formatCurrency(item.product.price * item.quantity)}
+                            </Text>
+                            <View style={styles.cartQtyControl}>
+                              <TouchableOpacity
+                                style={styles.cartQtyBtn}
+                                onPress={() => updateCart(item.product, -1)}
+                              >
+                                <Ionicons name="remove" size={16} color="#666" />
+                              </TouchableOpacity>
+                              <Text style={styles.cartQtyText}>{item.quantity}</Text>
+                              <TouchableOpacity
+                                style={styles.cartQtyBtn}
+                                onPress={() => updateCart(item.product, 1)}
+                              >
+                                <Ionicons name="add" size={16} color="#666" />
+                              </TouchableOpacity>
+                            </View>
                           </View>
                         </View>
                       </View>
-                    </View>
-                  )}
-                />
+                    )}
+                  />
 
-                <View style={[styles.cartFooter, { paddingBottom: insets.bottom + 16 }]}>
-                  <View style={styles.cartTotalRow}>
-                    <Text style={styles.cartTotalLabel}>Total:</Text>
-                    <Text style={styles.cartTotalValue}>{formatCurrency(getCartTotal())}</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.confirmBtn}
-                    onPress={handleConfirmEditOrder}
-                    disabled={isCheckingLocation}
-                  >
-                    <LinearGradient
-                      colors={isCheckingLocation ? ['#9e9e9e', '#757575'] : ['#1a73e8', '#0d47a1']}
-                      style={styles.confirmBtnGradient}
+                  <View style={[styles.cartFooter, { paddingBottom: insets.bottom + 16 }]}>
+                    <View style={styles.cartTotalRow}>
+                      <Text style={styles.cartTotalLabel}>Total:</Text>
+                      <Text style={styles.cartTotalValue}>{formatCurrency(getCartTotal())}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.confirmBtn}
+                      onPress={handleConfirmEditOrder}
+                      disabled={isCheckingLocation}
                     >
-                      {isCheckingLocation ? (
-                        <>
-                          <ActivityIndicator size="small" color="#fff" />
-                          <Text style={styles.confirmBtnText}>Verifying Location...</Text>
-                        </>
-                      ) : (
-                        <>
-                          <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
-                          <Text style={styles.confirmBtnText}>Update Order</Text>
-                        </>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
+                      <LinearGradient
+                        colors={isCheckingLocation ? ['#9e9e9e', '#757575'] : ['#1a73e8', '#0d47a1']}
+                        style={styles.confirmBtnGradient}
+                      >
+                        {isCheckingLocation ? (
+                          <>
+                            <ActivityIndicator size="small" color="#fff" />
+                            <Text style={styles.confirmBtnText}>Verifying Location...</Text>
+                          </>
+                        ) : (
+                          <>
+                            <Ionicons name="checkmark-circle-outline" size={20} color="#fff" />
+                            <Text style={styles.confirmBtnText}>Update Order</Text>
+                          </>
+                        )}
+                      </LinearGradient>
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              </View>
-            )}
+              )}
             </View>
           </View>
         </View>

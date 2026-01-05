@@ -22,35 +22,12 @@ import { useOrders } from '../../contexts/OrdersContext';
 import { useRouter, useNavigation } from 'expo-router';
 import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
+import { useStores, Store } from '../../contexts/StoresContext';
 
 const { width, height } = Dimensions.get('window');
 
-interface Store {
-  id: string;
-  name: string;
-  address: string;
-  phone: string;
-  latitude: number;
-  longitude: number;
-}
-
 // Product and CartItem are imported from CartContext
-
-// Sample data with location coordinates (Lahore, Pakistan coordinates)
-const stores: Store[] = [
-  { id: '1', name: 'Al-Madina Store', address: 'Main Market, Lahore', phone: '0300-1234567', latitude: 31.5497, longitude: 74.3436 },
-  { id: '2', name: 'City Mart', address: 'DHA Phase 5', phone: '0300-2345678', latitude: 31.4700, longitude: 74.4090 },
-  { id: '3', name: 'Super Save', address: 'Gulberg III', phone: '0300-3456789', latitude: 31.5204, longitude: 74.3587 },
-  { id: '4', name: 'Khan Brothers', address: 'Model Town', phone: '0300-4567890', latitude: 31.4826, longitude: 74.3031 },
-  { id: '5', name: 'Quick Shop', address: 'Johar Town', phone: '0300-5678901', latitude: 31.4697, longitude: 74.2721 },
-  { id: '6', name: 'Family Mart', address: 'Bahria Town', phone: '0300-6789012', latitude: 31.3676, longitude: 74.1951 },
-  { id: '7', name: 'Grocery Palace', address: 'Garden Town', phone: '0300-7890123', latitude: 31.5056, longitude: 74.3370 },
-  { id: '8', name: 'Daily Needs', address: 'Faisal Town', phone: '0300-8901234', latitude: 31.4897, longitude: 74.2703 },
-  { id: '9', name: 'Dastgeer', address: '29 C-1 Ghalib Rd, Block C1 Block C 1 Gulberg III, Lahore, 54660, Pakistan', phone: '0300-9012345', latitude: 31.51336756259097, longitude: 74.34978207370996 },
-  { id: '10', name: 'Decent Department Store', address: 'Lahore, Pakistan', phone: '0300-0123456', latitude: 31.519932126081194, longitude: 74.32119184857294 },
-  { id: '11', name: 'Jalal Sons', address: 'Lahore, Pakistan', phone: '0300-1123456', latitude: 31.5200, longitude: 74.3500 },
-  { id: '12', name: 'Imtiaz', address: 'Lahore, Pakistan', phone: '0300-1223456', latitude: 31.5100, longitude: 74.3400 },
-];
+// Store interface is imported from StoresContext
 
 const products: Product[] = [
   { id: '1', name: 'Nestle Milk Pack', code: 'NMP-001', price: 250, image: 'https://via.placeholder.com/100/1a73e8/ffffff?text=Milk', category: 'Dairy', stock: 50 },
@@ -73,6 +50,8 @@ const ProductSelectionScreen = () => {
   const navigation = useNavigation();
   const { cart, addToCart, removeFromCart, updateCartItem, clearCart, getCartTotal, getCartItemQuantity } = useCart();
   const { addOrder } = useOrders();
+  const { getAllStores } = useStores();
+  const stores = getAllStores();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [storeModalVisible, setStoreModalVisible] = useState(false);
   const [storeSearch, setStoreSearch] = useState('');
@@ -88,13 +67,13 @@ const ProductSelectionScreen = () => {
       tabBarStyle: isModalOpen
         ? { display: 'none' }
         : {
-            backgroundColor: '#fff',
-            borderTopWidth: 1,
-            borderTopColor: '#e8ecf4',
-            height: 70,
-            paddingBottom: 12,
-            paddingTop: 8,
-          },
+          backgroundColor: '#fff',
+          borderTopWidth: 1,
+          borderTopColor: '#e8ecf4',
+          height: 70,
+          paddingBottom: 12,
+          paddingTop: 8,
+        },
     });
   }, [storeModalVisible, cartVisible, navigation]);
 
@@ -115,7 +94,7 @@ const ProductSelectionScreen = () => {
   const updateCart = (product: Product, delta: number) => {
     const currentQuantity = getCartItemQuantity(product.id);
     const newQuantity = currentQuantity + delta;
-    
+
     if (newQuantity <= 0) {
       removeFromCart(product.id);
     } else if (currentQuantity === 0 && delta > 0) {
@@ -224,9 +203,9 @@ const ProductSelectionScreen = () => {
       clearCart();
       setCartVisible(false);
       setSelectedStore(null);
-      
+
       Alert.alert('Success', 'Order created successfully!');
-      
+
       // Navigate to home screen
       router.push('/(tabs)/home');
     } catch (error) {
@@ -298,15 +277,15 @@ const ProductSelectionScreen = () => {
       <View style={styles.modalOverlay}>
         <View style={styles.modalContainerWrapper}>
           <View style={styles.storeModal}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Select Store</Text>
-            <TouchableOpacity onPress={() => {
-              setStoreModalVisible(false);
-              setStoreSearch('');
-            }}>
-              <Ionicons name="close" size={24} color="#666" />
-            </TouchableOpacity>
-          </View>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Select Store</Text>
+              <TouchableOpacity onPress={() => {
+                setStoreModalVisible(false);
+                setStoreSearch('');
+              }}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
 
             <View style={styles.modalContentWrapper}>
               <View style={styles.searchBox}>
@@ -333,53 +312,53 @@ const ProductSelectionScreen = () => {
                 contentContainerStyle={styles.storeListContent}
                 keyboardShouldPersistTaps="handled"
                 renderItem={({ item }) => (
-              <TouchableOpacity
-                style={[
-                  styles.storeItem,
-                  selectedStore?.id === item.id && styles.storeItemSelected
-                ]}
-                onPress={() => {
-                  // Clear cart if switching to a different store
-                  if (selectedStore?.id !== item.id) {
-                    clearCart();
-                  }
-                  setSelectedStore(item);
-                  setStoreModalVisible(false);
-                  setStoreSearch('');
-                }}
-              >
-                <View style={[
-                  styles.storeItemIcon,
-                  selectedStore?.id === item.id && styles.storeItemIconSelected
-                ]}>
-                  <Ionicons
-                    name="storefront"
-                    size={22}
-                    color={selectedStore?.id === item.id ? '#fff' : '#1a73e8'}
-                  />
-                </View>
-                <View style={styles.storeItemInfo}>
-                  <Text style={styles.storeItemName}>{item.name}</Text>
-                  <View style={styles.storeItemMeta}>
-                    <Ionicons name="location-outline" size={12} color="#888" />
-                    <Text style={styles.storeItemAddress}>{item.address}</Text>
-                  </View>
-                  <View style={styles.storeItemMeta}>
-                    <Ionicons name="call-outline" size={12} color="#888" />
-                    <Text style={styles.storeItemPhone}>{item.phone}</Text>
-                  </View>
-                </View>
-                {selectedStore?.id === item.id && (
-                  <Ionicons name="checkmark-circle" size={24} color="#1a73e8" />
+                  <TouchableOpacity
+                    style={[
+                      styles.storeItem,
+                      selectedStore?.id === item.id && styles.storeItemSelected
+                    ]}
+                    onPress={() => {
+                      // Clear cart if switching to a different store
+                      if (selectedStore?.id !== item.id) {
+                        clearCart();
+                      }
+                      setSelectedStore(item);
+                      setStoreModalVisible(false);
+                      setStoreSearch('');
+                    }}
+                  >
+                    <View style={[
+                      styles.storeItemIcon,
+                      selectedStore?.id === item.id && styles.storeItemIconSelected
+                    ]}>
+                      <Ionicons
+                        name="storefront"
+                        size={22}
+                        color={selectedStore?.id === item.id ? '#fff' : '#1a73e8'}
+                      />
+                    </View>
+                    <View style={styles.storeItemInfo}>
+                      <Text style={styles.storeItemName}>{item.name}</Text>
+                      <View style={styles.storeItemMeta}>
+                        <Ionicons name="location-outline" size={12} color="#888" />
+                        <Text style={styles.storeItemAddress}>{item.address}</Text>
+                      </View>
+                      <View style={styles.storeItemMeta}>
+                        <Ionicons name="call-outline" size={12} color="#888" />
+                        <Text style={styles.storeItemPhone}>{item.phone}</Text>
+                      </View>
+                    </View>
+                    {selectedStore?.id === item.id && (
+                      <Ionicons name="checkmark-circle" size={24} color="#1a73e8" />
+                    )}
+                  </TouchableOpacity>
                 )}
-              </TouchableOpacity>
-            )}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Ionicons name="storefront-outline" size={48} color="#ccc" />
-                <Text style={styles.emptyText}>No stores found</Text>
-              </View>
-            }
+                ListEmptyComponent={
+                  <View style={styles.emptyState}>
+                    <Ionicons name="storefront-outline" size={48} color="#ccc" />
+                    <Text style={styles.emptyText}>No stores found</Text>
+                  </View>
+                }
               />
             </View>
           </View>
@@ -513,42 +492,42 @@ const ProductSelectionScreen = () => {
               />
 
               {cart.length > 0 && (
-            <View style={[styles.cartFooter, { paddingBottom: insets.bottom + 16 }]}>
-              <View style={styles.cartTotalRow}>
-                <Text style={styles.cartTotalLabel}>Total Items</Text>
-                <Text style={styles.cartTotalValue}>{cartItemsCount}</Text>
-              </View>
-              <View style={styles.cartTotalRow}>
-                <Text style={styles.cartGrandLabel}>Grand Total</Text>
-                <Text style={styles.cartGrandValue}>{formatCurrency(cartTotal)}</Text>
-              </View>
+                <View style={[styles.cartFooter, { paddingBottom: insets.bottom + 16 }]}>
+                  <View style={styles.cartTotalRow}>
+                    <Text style={styles.cartTotalLabel}>Total Items</Text>
+                    <Text style={styles.cartTotalValue}>{cartItemsCount}</Text>
+                  </View>
+                  <View style={styles.cartTotalRow}>
+                    <Text style={styles.cartGrandLabel}>Grand Total</Text>
+                    <Text style={styles.cartGrandValue}>{formatCurrency(cartTotal)}</Text>
+                  </View>
 
-              <TouchableOpacity
-                style={styles.confirmBtn}
-                onPress={handleConfirmOrder}
-                activeOpacity={0.8}
-                disabled={isCheckingLocation}
-              >
-                <LinearGradient
-                  colors={isCheckingLocation ? ['#9e9e9e', '#757575'] : ['#4caf50', '#2e7d32']}
-                  style={styles.confirmBtnGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                >
-                  {isCheckingLocation ? (
-                    <>
-                      <ActivityIndicator size="small" color="#fff" />
-                      <Text style={styles.confirmBtnText}>Verifying Location...</Text>
-                    </>
-                  ) : (
-                    <>
-                      <Ionicons name="checkmark-circle" size={22} color="#fff" />
-                      <Text style={styles.confirmBtnText}>Confirm Order</Text>
-                    </>
-                  )}
-                </LinearGradient>
-              </TouchableOpacity>
-            </View>
+                  <TouchableOpacity
+                    style={styles.confirmBtn}
+                    onPress={handleConfirmOrder}
+                    activeOpacity={0.8}
+                    disabled={isCheckingLocation}
+                  >
+                    <LinearGradient
+                      colors={isCheckingLocation ? ['#9e9e9e', '#757575'] : ['#4caf50', '#2e7d32']}
+                      style={styles.confirmBtnGradient}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                    >
+                      {isCheckingLocation ? (
+                        <>
+                          <ActivityIndicator size="small" color="#fff" />
+                          <Text style={styles.confirmBtnText}>Verifying Location...</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Ionicons name="checkmark-circle" size={22} color="#fff" />
+                          <Text style={styles.confirmBtnText}>Confirm Order</Text>
+                        </>
+                      )}
+                    </LinearGradient>
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
           </View>

@@ -27,6 +27,7 @@ import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
 import { useStores, Store } from '../../contexts/StoresContext';
 import { useProducts } from '../../contexts/ProductsContext';
+import { StoreImage } from '../../components/StoreImage';
 
 const { width } = Dimensions.get('window');
 
@@ -333,12 +334,19 @@ export default function HomeScreen() {
 
   const renderOrderCard = ({ item }: { item: Order & { itemsCount: number } }) => {
     const config = statusConfig[item.status];
+    // Find store to get image
+    const store = stores.find(s => s.name === item.storeName && s.address === item.storeAddress);
+
     return (
       <TouchableOpacity style={styles.orderCard} activeOpacity={0.7}>
         <View style={styles.orderHeader}>
           <View style={styles.storeInfo}>
             <View style={styles.storeIconContainer}>
-              <Ionicons name="storefront" size={22} color="#1a73e8" />
+              {store?.imageUrl ? (
+                <StoreImage uri={store.imageUrl} style={styles.storeIconImage} />
+              ) : (
+                <Ionicons name="storefront" size={22} color="#1a73e8" />
+              )}
             </View>
             <View style={styles.storeDetails}>
               <Text style={styles.storeName}>{item.storeName}</Text>
@@ -1015,6 +1023,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 12,
+    overflow: 'hidden',
+  },
+  storeIconImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
   storeDetails: {
     flex: 1,

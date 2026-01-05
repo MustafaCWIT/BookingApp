@@ -24,6 +24,7 @@ import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
 import { useStores, Store } from '../../contexts/StoresContext';
 import { useProducts } from '../../contexts/ProductsContext';
+import { StoreImage } from '../../components/StoreImage';
 
 const { width, height } = Dimensions.get('window');
 
@@ -239,7 +240,7 @@ const ProductSelectionScreen = () => {
         <View style={styles.selectedStoreInfo}>
           <View style={styles.storeIconBox}>
             {selectedStore.imageUrl ? (
-              <Image source={{ uri: selectedStore.imageUrl }} style={styles.storeIconImage} />
+              <StoreImage uri={selectedStore.imageUrl} style={styles.storeIconImage} />
             ) : (
               <Ionicons name="storefront" size={22} color="#1a73e8" />
             )}
@@ -344,11 +345,15 @@ const ProductSelectionScreen = () => {
                       styles.storeItemIcon,
                       selectedStore?.id === item.id && styles.storeItemIconSelected
                     ]}>
-                      <Ionicons
-                        name="storefront"
-                        size={22}
-                        color={selectedStore?.id === item.id ? '#fff' : '#1a73e8'}
-                      />
+                      {item.imageUrl ? (
+                        <StoreImage uri={item.imageUrl} style={styles.storeIconImage} />
+                      ) : (
+                        <Ionicons
+                          name="storefront"
+                          size={22}
+                          color={selectedStore?.id === item.id ? '#fff' : '#1a73e8'}
+                        />
+                      )}
                     </View>
                     <View style={styles.storeItemInfo}>
                       <Text style={styles.storeItemName}>{item.name}</Text>

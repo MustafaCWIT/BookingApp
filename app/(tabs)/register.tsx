@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useStores } from '../../contexts/StoresContext';
+import { StoreImage } from '../../components/StoreImage';
 
 const RegisterScreen = () => {
     const insets = useSafeAreaInsets();
@@ -366,7 +367,7 @@ const RegisterScreen = () => {
                                 <View key={store.id} style={styles.storeCard}>
                                     <View style={styles.storeImageContainer}>
                                         {store.imageUrl ? (
-                                            <Image source={{ uri: store.imageUrl }} style={styles.storeListImage} />
+                                            <StoreImage uri={store.imageUrl} style={styles.storeListImage} />
                                         ) : (
                                             <View style={styles.storeListIconPlaceholder}>
                                                 <Ionicons name="storefront" size={24} color="#1a73e8" />

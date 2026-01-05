@@ -187,31 +187,7 @@ const RegisterScreen = () => {
             setLocationError('');
 
             // Reverse Geocode to get address name
-            try {
-                const reverseGeocode = await Location.reverseGeocodeAsync({
-                    latitude: location.coords.latitude,
-                    longitude: location.coords.longitude,
-                });
-
-                if (reverseGeocode.length > 0) {
-                    const address = reverseGeocode[0];
-                    const addressParts = [
-                        address.name,
-                        address.street,
-                        address.district,
-                        address.city,
-                        address.region
-                    ].filter(part => part && part !== null);
-
-                    const formattedAddress = addressParts.join(', ');
-                    setCapturedAddress(formattedAddress || 'Address not found');
-                } else {
-                    setCapturedAddress('Address not found');
-                }
-            } catch (geoError) {
-                console.log('Reverse geocoding failed', geoError);
-                setCapturedAddress('Address fetch failed');
-            }
+            await updateAddressFromCoords(location.coords.latitude, location.coords.longitude);
 
         } catch (error) {
             setLocationError('Failed to get location');
@@ -226,6 +202,56 @@ const RegisterScreen = () => {
         } finally {
             setIsLoadingLocation(false);
         }
+    };
+
+    const updateAddressFromCoords = async (lat: number, lon: number) => {
+        try {
+            const reverseGeocode = await Location.reverseGeocodeAsync({
+                latitude: lat,
+                longitude: lon,
+            });
+
+            if (reverseGeocode.length > 0) {
+                const address = reverseGeocode[0];
+                const addressParts = [
+                    address.name,
+                    address.street,
+                    address.district,
+                    address.city,
+                    address.region
+                ].filter(part => part && part !== null);
+
+                const formattedAddress = addressParts.join(', ');
+                setCapturedAddress(formattedAddress || 'Address not found');
+            } else {
+                setCapturedAddress('Address not found');
+            }
+        } catch (geoError) {
+            console.log('Reverse geocoding failed', geoError);
+            setCapturedAddress('Address fetch failed');
+        }
+    };
+
+    const updateCoordsFromAddress = async (address: string) => {
+        if (!address.trim()) return;
+
+        try {
+            const geocodedLocation = await Location.geocodeAsync(address);
+            if (geocodedLocation.length > 0) {
+                const { latitude: newLat, longitude: newLon } = geocodedLocation[0];
+                setLatitude(newLat);
+                setLongitude(newLon);
+            }
+        } catch (error) {
+            console.log('Geocoding failed', error);
+        }
+    };
+
+    const handleMarkerDragEnd = (e: any) => {
+        const { latitude: newLat, longitude: newLon } = e.nativeEvent.coordinate;
+        setLatitude(newLat);
+        setLongitude(newLon);
+        updateAddressFromCoords(newLat, newLon);
     };
 
     const validateForm = () => {
@@ -489,19 +515,25 @@ const RegisterScreen = () => {
                                                 rotateEnabled={false}
                                             >
                                                 <Marker
+                                                    key={`${latitude}-${longitude}-${storeName}`} // Force update when pos or name changes
                                                     coordinate={{
                                                         latitude: latitude || 0,
                                                         longitude: longitude || 0,
                                                     }}
-                                                    title="Store Location"
+                                                    draggable
+                                                    onDragEnd={handleMarkerDragEnd}
+                                                    title={storeName.trim() || 'New Customer Store'}
                                                     description={capturedAddress}
                                                 />
                                             </MapView>
 
                                             {/* Text Overlay for Coordinates */}
                                             <View style={styles.mapOverlay}>
-                                                <Text style={styles.mapOverlayText}>
-                                                    {formatCoordinate(latitude, 'lat')} • {formatCoordinate(longitude, 'lon')}
+                                                <Text style={[styles.mapOverlayText, { fontWeight: '700', marginBottom: 2 }]}>
+                                                    {storeName.trim() || 'NEW STORE LOCATION'}
+                                                </Text>
+                                                <Text style={styles.mapOverlayText} numberOfLines={1}>
+                                                    {capturedAddress}
                                                 </Text>
                                             </View>
                                         </View>
@@ -512,7 +544,7 @@ const RegisterScreen = () => {
                                                 <Ionicons name="location" size={20} color="#fff" />
                                             </View>
                                             <View style={styles.addressInfo}>
-                                                <Text style={styles.addressLabel}>DETECTED LOCATION</Text>
+                                                <Text style={styles.addressLabel}>{storeName.trim() ? storeName.toUpperCase() : 'DETECTED LOCATION'}</Text>
                                                 <Text style={styles.addressValue} numberOfLines={2}>
                                                     {capturedAddress || 'Fetching address...'}
                                                 </Text>
@@ -578,6 +610,7 @@ const RegisterScreen = () => {
                                         placeholderTextColor="#90caf9"
                                         value={capturedAddress}
                                         onChangeText={setCapturedAddress}
+                                        onEndEditing={() => updateCoordsFromAddress(capturedAddress)}
                                         multiline
                                     />
                                     {capturedAddress.length > 0 && (

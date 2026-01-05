@@ -13,7 +13,7 @@ export const hashPin = async (pin: string): Promise<string> => {
         );
         return hashed;
     } catch (error) {
-        console.error('Error hashing PIN:', error);
+
         throw error;
     }
 };
@@ -29,7 +29,7 @@ export const verifyPin = async (pin: string, hashedPin: string): Promise<boolean
         const hashedInput = await hashPin(pin);
         return hashedInput === hashedPin;
     } catch (error) {
-        console.error('Error verifying PIN:', error);
+
         return false;
     }
 };

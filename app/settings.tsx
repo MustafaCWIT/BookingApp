@@ -23,17 +23,7 @@ export default function SettingsScreen() {
   const { orders, getOrderStats } = useOrders();
   const stats = getOrderStats();
 
-  // Debug: Log current auth state and ensure data is available
-  React.useEffect(() => {
-    console.log('Settings - Auth State:', { 
-      salesmanId, 
-      salesmanName, 
-      email, 
-      phone,
-      hasId: !!salesmanId,
-      hasName: !!salesmanName 
-    });
-  }, [salesmanId, salesmanName, email, phone]);
+
 
   // Ensure we have at least ID or Name, otherwise show message
   const displayName = salesmanName?.trim() || 'User';
@@ -53,11 +43,11 @@ export default function SettingsScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
-      
+
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerContent}>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.backBtn}
             onPress={() => router.back()}
           >
@@ -68,7 +58,7 @@ export default function SettingsScreen() {
         </View>
       </LinearGradient>
 
-      <ScrollView 
+      <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -95,7 +85,7 @@ export default function SettingsScreen() {
             <Ionicons name="information-circle" size={20} color="#1a73e8" />
             <Text style={styles.sectionTitle}>Profile Information</Text>
           </View>
-          
+
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
               <View style={styles.infoLeft}>
@@ -104,9 +94,9 @@ export default function SettingsScreen() {
               </View>
               <Text style={styles.infoValue}>{displayName}</Text>
             </View>
-            
+
             <View style={styles.divider} />
-            
+
             <View style={styles.infoRow}>
               <View style={styles.infoLeft}>
                 <Ionicons name="id-card-outline" size={20} color="#666" />
@@ -114,7 +104,7 @@ export default function SettingsScreen() {
               </View>
               <Text style={styles.infoValue}>{displayId}</Text>
             </View>
-            
+
             {email && (
               <>
                 <View style={styles.divider} />
@@ -127,7 +117,7 @@ export default function SettingsScreen() {
                 </View>
               </>
             )}
-            
+
             {phone && (
               <>
                 <View style={styles.divider} />
@@ -149,7 +139,7 @@ export default function SettingsScreen() {
             <Ionicons name="stats-chart-outline" size={20} color="#1a73e8" />
             <Text style={styles.sectionTitle}>Statistics</Text>
           </View>
-          
+
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
               <View style={[styles.statIcon, { backgroundColor: '#e3f2fd' }]}>
@@ -158,7 +148,7 @@ export default function SettingsScreen() {
               <Text style={styles.statValue}>{orders.length}</Text>
               <Text style={styles.statLabel}>Total Orders</Text>
             </View>
-            
+
             <View style={styles.statCard}>
               <View style={[styles.statIcon, { backgroundColor: '#fff3e0' }]}>
                 <Ionicons name="time-outline" size={24} color="#ff9800" />
@@ -166,7 +156,7 @@ export default function SettingsScreen() {
               <Text style={styles.statValue}>{stats.pending}</Text>
               <Text style={styles.statLabel}>Pending</Text>
             </View>
-            
+
             <View style={styles.statCard}>
               <View style={[styles.statIcon, { backgroundColor: '#e8f5e9' }]}>
                 <Ionicons name="checkmark-circle-outline" size={24} color="#4caf50" />
@@ -174,7 +164,7 @@ export default function SettingsScreen() {
               <Text style={styles.statValue}>{stats.approved}</Text>
               <Text style={styles.statLabel}>Approved</Text>
             </View>
-            
+
             <View style={styles.statCard}>
               <View style={[styles.statIcon, { backgroundColor: '#f3e5f5' }]}>
                 <Ionicons name="wallet-outline" size={24} color="#9c27b0" />
@@ -233,7 +223,7 @@ export default function SettingsScreen() {
         </View> */}
 
         {/* Logout Button */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.logoutButton}
           onPress={handleLogout}
           activeOpacity={0.8}

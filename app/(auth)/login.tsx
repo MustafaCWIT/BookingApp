@@ -48,9 +48,7 @@ const LoginScreen = () => {
   };
 
   const handleLogin = async () => {
-    console.log("Login button pressed, validating...");
     if (validate()) {
-      console.log("Validation passed, logging in...");
       setLoading(true);
       try {
         // Call login with PIN for verification
@@ -59,7 +57,6 @@ const LoginScreen = () => {
         // Navigate to home screen on success
         router.replace("/(tabs)/home");
       } catch (error: any) {
-        console.log("Login failed:", error.message);
         Alert.alert(
           'Login Failed',
           error.message || 'Invalid credentials. Please try again.',
@@ -69,7 +66,6 @@ const LoginScreen = () => {
         setLoading(false);
       }
     } else {
-      console.log("Validation failed");
     }
   };
 

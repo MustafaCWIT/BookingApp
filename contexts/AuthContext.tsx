@@ -68,7 +68,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .single();
 
       if (error) {
-        console.error('Error fetching user profile:', error);
         return;
       }
 
@@ -80,42 +79,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setPhone(data.phone);
       }
     } catch (error) {
-      console.error('Error fetching user profile:', error);
+      // Silent fail on session restore
     }
   };
 
   const login = async (id: string, name: string, pin?: string) => {
     try {
       // Try to find user in database
-      const { data, error } = await supabase
+      const { data: userData, error } = await supabase
         .from('users')
         .select('*')
         .eq('salesman_id', id)
         .eq('is_active', true)
         .single();
 
-      if (error || !data) {
+      if (error || !userData) {
         throw new Error('User not found or inactive');
       }
 
       // Verify PIN if provided
-      if (pin && data.pin) {
-        const isValidPin = await verifyPin(pin, data.pin);
+      if (pin && userData.pin) {
+        const isValidPin = await verifyPin(pin, userData.pin);
         if (!isValidPin) {
           throw new Error('Invalid PIN');
         }
       }
 
       // Set user data
-      setUserId(data.id);
-      setSalesmanId(data.salesman_id);
-      setSalesmanName(data.salesman_name);
-      setEmail(data.email);
-      setPhone(data.phone);
+      setUserId(userData.id);
+      setSalesmanId(userData.salesman_id);
+      setSalesmanName(userData.salesman_name);
+      setEmail(userData.email);
+      setPhone(userData.phone);
 
       return; // Success
     } catch (error: any) {
-      console.error('Login error:', error);
       throw error; // Re-throw to be handled by login screen
     }
   };
@@ -153,7 +151,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .single();
 
       if (error) {
-        console.error('Error creating user:', error);
         throw new Error(error.message || 'Failed to create user');
       }
 
@@ -167,7 +164,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return; // Success
       }
     } catch (error: any) {
-      console.error('Signup error:', error);
       throw error; // Re-throw to be handled by the signup screen
     }
   };

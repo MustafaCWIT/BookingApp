@@ -77,7 +77,6 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error fetching orders:', error);
         return;
       }
 
@@ -111,7 +110,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
         setOrders(mappedOrders);
       }
     } catch (error) {
-      console.error('Error fetching orders:', error);
+      // Silent catch
     } finally {
       setLoading(false);
     }
@@ -119,7 +118,6 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
 
   const addOrder = async (orderData: Omit<Order, 'id' | 'date' | 'time'>) => {
     if (!userId) {
-      console.error('Cannot add order: User not logged in');
       return;
     }
 
@@ -171,7 +169,6 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       // Refresh orders
       await fetchOrders();
     } catch (error) {
-      console.error('Error adding order:', error);
       throw error;
     } finally {
       setLoading(false);
@@ -200,7 +197,6 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       // Refresh orders
       await fetchOrders();
     } catch (error) {
-      console.error('Error updating order:', error);
       throw error;
     } finally {
       setLoading(false);
@@ -222,7 +218,6 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       // Optimistic update
       setOrders((prev) => prev.filter((order) => order.id !== id));
     } catch (error) {
-      console.error('Error deleting order:', error);
       throw error;
     } finally {
       setLoading(false);

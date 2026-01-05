@@ -10,6 +10,7 @@ export interface Store {
     phone: string;
     latitude: number;
     longitude: number;
+    registered_by?: string;
 }
 
 interface StoresContextType {
@@ -37,7 +38,6 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 .order('name');
 
             if (error) {
-                console.error('Error fetching stores:', error);
                 return;
             }
 
@@ -50,11 +50,12 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     phone: store.phone || '',
                     latitude: Number(store.latitude),
                     longitude: Number(store.longitude),
+                    registered_by: store.registered_by,
                 }));
                 setStores(mappedStores);
             }
         } catch (error) {
-            console.error('Error fetching stores:', error);
+            // Silent catch
         } finally {
             setLoading(false);
         }
@@ -68,7 +69,6 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     // Add new store to Supabase
     const addStore = async (store: Omit<Store, 'id'>) => {
         if (!userId) {
-            console.error('Cannot add store: User not logged in');
             return;
         }
 
@@ -91,7 +91,6 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 .single();
 
             if (error) {
-                console.error('Error adding store:', error);
                 throw error;
             }
 
@@ -104,29 +103,11 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     phone: data.phone || '',
                     latitude: Number(data.latitude),
                     longitude: Number(data.longitude),
+                    registered_by: data.registered_by,
                 };
                 setStores((prev) => [...prev, newStore]);
-
-                // Also assign this store to the user in user_stores
-                try {
-                    const { error: assignmentError } = await supabase
-                        .from('user_stores')
-                        .insert({
-                            user_id: userId,
-                            store_id: data.id,
-                        });
-
-                    if (assignmentError) {
-                        console.error('Error assigning store to user:', assignmentError);
-                        // We don't throw here to avoid failing the whole operation if just assignment fails
-                        // The store is already created and registered_by links it anyway
-                    }
-                } catch (assignErr) {
-                    console.error('Error assigning store:', assignErr);
-                }
             }
         } catch (error) {
-            console.error('Error adding store:', error);
             throw error;
         }
     };
@@ -136,9 +117,9 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const getRegisteredStores = () => {
-        // Filter stores that are not default (registered by users)
-        // This would require additional field in the query, for now return all
-        return stores;
+        // Filter stores registered by the current user
+        if (!userId) return [];
+        return stores.filter(store => store.registered_by === userId);
     };
 
     const refreshStores = async () => {

@@ -270,7 +270,6 @@ export default function HomeScreen() {
 
       Alert.alert('Success', 'Order updated successfully!');
     } catch (error) {
-      console.error('Location error:', error);
       Alert.alert(
         'Location Error',
         'Unable to get your location. Please ensure location services are enabled and try again.',

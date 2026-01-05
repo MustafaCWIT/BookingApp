@@ -103,7 +103,7 @@ const ExportScreen = () => {
 
   const generateSQL = () => {
     const sqlStatements: string[] = [];
-    
+
     // Add header comment
     sqlStatements.push('-- SQL INSERT Statements for Orders Export');
     sqlStatements.push(`-- Generated on: ${new Date().toISOString()}`);
@@ -111,12 +111,12 @@ const ExportScreen = () => {
     sqlStatements.push(`-- Salesman Name: ${salesmanName || 'User'}`);
     sqlStatements.push(`-- Total Orders: ${orders.length}`);
     sqlStatements.push('');
-    
+
     if (orders.length === 0) {
       sqlStatements.push('-- No orders to export');
       return sqlStatements.join('\n');
     }
-    
+
     // Generate INSERT statements for orders table
     sqlStatements.push('-- ============================================');
     sqlStatements.push('-- ORDERS TABLE');
@@ -124,12 +124,12 @@ const ExportScreen = () => {
     sqlStatements.push('-- Table: orders');
     sqlStatements.push('-- Columns: id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status');
     sqlStatements.push('');
-    
+
     orders.forEach(order => {
       const orderDate = order.date.replace(/\s/g, ' ');
       const orderTime = order.time;
       const status = order.status;
-      
+
       sqlStatements.push(
         `INSERT INTO orders (id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status) VALUES (` +
         `'${order.id}', ` +
@@ -144,7 +144,7 @@ const ExportScreen = () => {
         `);`
       );
     });
-    
+
     sqlStatements.push('');
     sqlStatements.push('-- ============================================');
     sqlStatements.push('-- ORDER ITEMS TABLE');
@@ -152,11 +152,11 @@ const ExportScreen = () => {
     sqlStatements.push('-- Table: order_items');
     sqlStatements.push('-- Columns: id, order_id, product_name, product_code, unit_price, quantity, line_total');
     sqlStatements.push('');
-    
+
     // Generate INSERT statements for order_items table
     let itemId = 1;
     let totalItems = 0;
-    
+
     orders.forEach(order => {
       if (order.items && order.items.length > 0) {
         order.items.forEach(item => {
@@ -176,30 +176,30 @@ const ExportScreen = () => {
         });
       }
     });
-    
+
     if (totalItems === 0) {
       sqlStatements.push('-- No order items to export');
     }
-    
+
     sqlStatements.push('');
     sqlStatements.push(`-- Total Order Items: ${totalItems}`);
     sqlStatements.push('-- End of SQL Export');
-    
+
     const sqlContent = sqlStatements.join('\n');
-    console.log('Generated SQL content length:', sqlContent.length);
-    console.log('SQL preview (first 500 chars):', sqlContent.substring(0, 500));
-    
+
+
+
     return sqlContent;
   };
 
   const generateCombinedFile = () => {
     const csvContent = generateCSV();
     const sqlContent = generateSQL();
-    
+
     // Combine CSV and SQL with a clear separator
     const separator = '\n\n' + '='.repeat(80) + '\n';
     const sqlHeader = 'SQL INSERT QUERIES\n' + '='.repeat(80) + '\n\n';
-    
+
     return csvContent + separator + sqlHeader + sqlContent;
   };
 
@@ -216,7 +216,7 @@ const ExportScreen = () => {
       const combinedContent = generateCombinedFile();
       const baseFileName = `Orders_${salesmanId || 'USER'}_${getShortDate(selectedDate).replace(/\s/g, '_')}`;
       const fileName = `${baseFileName}.csv`;
-      
+
       // Handle different platforms
       if (Platform.OS === 'web') {
         // Web: Use blob download
@@ -230,7 +230,7 @@ const ExportScreen = () => {
           link.click();
           window.document.body.removeChild(link);
           URL.revokeObjectURL(url);
-          
+
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
           return;
@@ -241,42 +241,38 @@ const ExportScreen = () => {
       const docDir = FileSystem.documentDirectory;
       const fileUri = docDir ? `${docDir}${fileName}` : fileName;
 
-      console.log('Writing combined file to:', fileUri);
-      console.log('Combined content length:', combinedContent.length);
-      
+
+
       // Write combined file
       await FileSystem.writeAsStringAsync(fileUri, combinedContent, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-      console.log('Combined file written successfully');
-      
+
+
       // Verify file was written by reading it back
       const verifyFile = await FileSystem.readAsStringAsync(fileUri);
-      console.log('File verification - length:', verifyFile.length);
+
       if (verifyFile.length === 0) {
-        console.error('ERROR: File is empty!');
         Alert.alert('Warning', 'File was created but appears to be empty. Please check the export.');
       }
 
       // Try to share the file
       try {
         const canShare = await Sharing.isAvailableAsync();
-        
+
         if (canShare) {
-          console.log('Sharing combined file...');
           await Sharing.shareAsync(fileUri, {
             mimeType: 'text/csv',
             dialogTitle: 'Share Orders Export',
             UTI: 'public.comma-separated-values-text',
           });
-          console.log('File shared successfully');
-          
+
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
         } else {
           // On platforms without sharing, show success message with file path
           Alert.alert(
-            'Export Ready', 
+            'Export Ready',
             `File saved:\n\n${fileName}\n\nLocation: ${docDir}\n\nYou can find it in your device's file system.`
           );
           setExportSuccess(true);
@@ -284,9 +280,8 @@ const ExportScreen = () => {
         }
       } catch (shareError) {
         // Sharing failed but file was written
-        console.warn('Sharing failed:', shareError);
         Alert.alert(
-          'Export Complete', 
+          'Export Complete',
           `File saved successfully!\n\n${fileName}\n\nLocation: ${docDir}\n\nThe file is saved in your device's file system.`
         );
         setExportSuccess(true);
@@ -294,7 +289,6 @@ const ExportScreen = () => {
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      console.error('Export error:', error);
       Alert.alert('Export Failed', `Unable to export orders.\n\nError: ${errorMessage}\n\nPlease try again.`);
     } finally {
       setIsExporting(false);

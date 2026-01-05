@@ -185,7 +185,7 @@ const ProductSelectionScreen = () => {
       await addOrder({
         storeId: selectedStore.id,
         storeName: selectedStore.name,
-        storeAddress: selectedStore.address,
+        storeAddress: selectedStore.address, // Using the store's address (Location Name)
         items: orderItems,
         totalAmount: cartTotal,
         status: 'draft',
@@ -201,7 +201,6 @@ const ProductSelectionScreen = () => {
       // Navigate to home screen
       router.push('/(tabs)/home');
     } catch (error: any) {
-      console.error('Order creation error:', error);
 
       // Handle Foreign Key Violation (Invalid Store)
       if (error?.code === '23503' && error?.details?.includes('store_id')) {

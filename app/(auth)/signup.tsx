@@ -10,6 +10,7 @@ import {
   StatusBar,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -27,6 +28,7 @@ const SignupScreen = () => {
   const [confirmPin, setConfirmPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [showConfirmPin, setShowConfirmPin] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({
     salesmanId: '',
     fullName: '',
@@ -93,26 +95,38 @@ const SignupScreen = () => {
     return valid;
   };
 
-  const handleSignup = () => {
+  const handleSignup = async () => {
     if (validate()) {
-      // In a real app, this would call an API to create the account
-      signup(
-        salesmanId.trim(),
-        fullName.trim(),
-        email.trim() || undefined,
-        phone.trim() || undefined,
-        pin
-      );
-      Alert.alert(
-        'Success',
-        'Account created successfully!',
-        [
-          {
-            text: 'OK',
-            onPress: () => router.replace('/(tabs)/home'),
-          },
-        ]
-      );
+      setLoading(true);
+      try {
+        // Call signup function (now async)
+        await signup(
+          salesmanId.trim(),
+          fullName.trim(),
+          email.trim() || undefined,
+          phone.trim() || undefined,
+          pin
+        );
+
+        Alert.alert(
+          'Success',
+          'Account created successfully!',
+          [
+            {
+              text: 'OK',
+              onPress: () => router.replace('/(tabs)/home'),
+            },
+          ]
+        );
+      } catch (error: any) {
+        Alert.alert(
+          'Signup Failed',
+          error.message || 'Failed to create account. Please try again.',
+          [{ text: 'OK' }]
+        );
+      } finally {
+        setLoading(false);
+      }
     }
   };
 
@@ -280,15 +294,21 @@ const SignupScreen = () => {
               {errors.confirmPin ? <Text style={styles.errorText}>{errors.confirmPin}</Text> : null}
             </View>
 
-            <TouchableOpacity onPress={handleSignup} activeOpacity={0.8}>
+            <TouchableOpacity onPress={handleSignup} activeOpacity={0.8} disabled={loading}>
               <LinearGradient
-                colors={['#1a73e8', '#0d47a1']}
+                colors={loading ? ['#999', '#777'] : ['#1a73e8', '#0d47a1']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.signupButton}
               >
-                <Ionicons name="person-add-outline" size={22} color="#fff" />
-                <Text style={styles.signupButtonText}>Create Account</Text>
+                {loading ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="person-add-outline" size={22} color="#fff" />
+                    <Text style={styles.signupButtonText}>Create Account</Text>
+                  </>
+                )}
               </LinearGradient>
             </TouchableOpacity>
 

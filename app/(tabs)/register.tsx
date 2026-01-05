@@ -27,12 +27,14 @@ const RegisterScreen = () => {
 
     const [storeName, setStoreName] = useState('');
     const [customerName, setCustomerName] = useState('');
+    const [phoneNumber, setPhoneNumber] = useState(''); // New state for phone
     const [latitude, setLatitude] = useState<number | null>(null);
     const [longitude, setLongitude] = useState<number | null>(null);
     const [isLoadingLocation, setIsLoadingLocation] = useState(false);
     const [locationError, setLocationError] = useState('');
     const [storeNameError, setStoreNameError] = useState('');
     const [customerNameError, setCustomerNameError] = useState('');
+    const [phoneError, setPhoneError] = useState(''); // New state for phone error
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const successAnimation = new Animated.Value(0);
@@ -115,6 +117,13 @@ const RegisterScreen = () => {
             setCustomerNameError('');
         }
 
+        if (!phoneNumber.trim()) {
+            setPhoneError('Phone number is required');
+            isValid = false;
+        } else {
+            setPhoneError('');
+        }
+
         if (latitude === null || longitude === null) {
             Alert.alert('Location Required', 'Please wait for location to be captured or retry.');
             isValid = false;
@@ -132,10 +141,11 @@ const RegisterScreen = () => {
 
         try {
             // Add store to context
-            addStore({
+            await addStore({
                 name: storeName.trim(),
-                address: 'Registered by Booker',
-                phone: customerName.trim(),
+                customerName: customerName.trim(), // Explicitly passing customer name
+                address: 'Registered by Booker', // Resetting address to default or capturing a real one if needed later
+                phone: phoneNumber.trim(),
                 latitude: latitude!,
                 longitude: longitude!,
             });
@@ -166,6 +176,7 @@ const RegisterScreen = () => {
                             // Clear form
                             setStoreName('');
                             setCustomerName('');
+                            setPhoneNumber('');
 
                             // Navigate to products tab
                             router.push('/(tabs)/products');
@@ -292,6 +303,27 @@ const RegisterScreen = () => {
                             </View>
                             {customerNameError ? (
                                 <Text style={styles.errorText}>{customerNameError}</Text>
+                            ) : null}
+                        </View>
+
+                        <View style={styles.formGroup}>
+                            <Text style={styles.label}>Contact Phone *</Text>
+                            <View style={[styles.inputWrapper, phoneError ? styles.inputWrapperError : null]}>
+                                <Ionicons name="call-outline" size={20} color="#999" />
+                                <TextInput
+                                    style={styles.input}
+                                    placeholder="Enter phone number"
+                                    placeholderTextColor="#999"
+                                    value={phoneNumber}
+                                    keyboardType="phone-pad"
+                                    onChangeText={(text) => {
+                                        setPhoneNumber(text);
+                                        if (phoneError) setPhoneError('');
+                                    }}
+                                />
+                            </View>
+                            {phoneError ? (
+                                <Text style={styles.errorText}>{phoneError}</Text>
                             ) : null}
                         </View>
                     </View>

@@ -4,10 +4,16 @@
 node_modules/
 
 # Expo
-.expo/
+.expo/*
 dist/
 web-build/
 expo-env.d.ts
+database/*
+./env/*
+./supabase/*
+./supabase_schema.sql
+docs/*
+.sql
 
 # Native
 .kotlin/
@@ -32,6 +38,7 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env*
 
 # typescript
 *.tsbuildinfo

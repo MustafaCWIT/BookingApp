@@ -23,24 +23,13 @@ import { useRouter, useNavigation } from 'expo-router';
 import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
 import { useStores, Store } from '../../contexts/StoresContext';
+import { useProducts } from '../../contexts/ProductsContext';
 
 const { width, height } = Dimensions.get('window');
 
 // Product and CartItem are imported from CartContext
 // Store interface is imported from StoresContext
-
-const products: Product[] = [
-  { id: '1', name: 'Nestle Milk Pack', code: 'NMP-001', price: 250, image: 'https://via.placeholder.com/100/1a73e8/ffffff?text=Milk', category: 'Dairy', stock: 50 },
-  { id: '2', name: 'Tapal Danedar Tea', code: 'TDT-002', price: 680, image: 'https://via.placeholder.com/100/4caf50/ffffff?text=Tea', category: 'Beverages', stock: 35 },
-  { id: '3', name: 'Dalda Cooking Oil 5L', code: 'DCO-003', price: 2850, image: 'https://via.placeholder.com/100/ff9800/ffffff?text=Oil', category: 'Cooking', stock: 20 },
-  { id: '4', name: 'National Salt 800g', code: 'NST-004', price: 85, image: 'https://via.placeholder.com/100/9c27b0/ffffff?text=Salt', category: 'Spices', stock: 100 },
-  { id: '5', name: 'Shan Biryani Masala', code: 'SBM-005', price: 120, image: 'https://via.placeholder.com/100/e91e63/ffffff?text=Masala', category: 'Spices', stock: 45 },
-  { id: '6', name: 'Surf Excel 1kg', code: 'SEX-006', price: 450, image: 'https://via.placeholder.com/100/2196f3/ffffff?text=Surf', category: 'Home Care', stock: 30 },
-  { id: '7', name: 'Lux Soap Pack', code: 'LSP-007', price: 320, image: 'https://via.placeholder.com/100/00bcd4/ffffff?text=Soap', category: 'Personal Care', stock: 60 },
-  { id: '8', name: 'Colgate Toothpaste', code: 'CTP-008', price: 180, image: 'https://via.placeholder.com/100/f44336/ffffff?text=Paste', category: 'Personal Care', stock: 40 },
-  { id: '9', name: 'Sunridge Atta 10kg', code: 'SAT-009', price: 1650, image: 'https://via.placeholder.com/100/795548/ffffff?text=Atta', category: 'Grocery', stock: 25 },
-  { id: '10', name: 'Rafhan Custard', code: 'RCP-010', price: 280, image: 'https://via.placeholder.com/100/ff5722/ffffff?text=Custard', category: 'Desserts', stock: 55 },
-];
+// Products are fetched from ProductsContext
 
 const categories = ['All', 'Dairy', 'Beverages', 'Cooking', 'Spices', 'Home Care', 'Personal Care', 'Grocery', 'Desserts'];
 
@@ -51,6 +40,7 @@ const ProductSelectionScreen = () => {
   const { cart, addToCart, removeFromCart, updateCartItem, clearCart, getCartTotal, getCartItemQuantity } = useCart();
   const { addOrder } = useOrders();
   const { getAllStores } = useStores();
+  const { products } = useProducts();
   const stores = getAllStores();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [storeModalVisible, setStoreModalVisible] = useState(false);
@@ -183,6 +173,7 @@ const ProductSelectionScreen = () => {
 
       // Location verified - proceed with order creation
       const orderItems = cart.map(item => ({
+        productId: item.product.id,
         productName: item.product.name,
         productCode: item.product.code,
         price: item.product.price,
@@ -191,7 +182,8 @@ const ProductSelectionScreen = () => {
       }));
 
       // Add order using OrdersContext
-      addOrder({
+      await addOrder({
+        storeId: selectedStore.id,
         storeName: selectedStore.name,
         storeAddress: selectedStore.address,
         items: orderItems,
@@ -208,13 +200,31 @@ const ProductSelectionScreen = () => {
 
       // Navigate to home screen
       router.push('/(tabs)/home');
-    } catch (error) {
-      // console.error('Location error:', error);
-      Alert.alert(
-        'Location Error',
-        'Unable to get your location. Please ensure location services are enabled and try again.',
-        [{ text: 'OK' }]
-      );
+    } catch (error: any) {
+      console.error('Order creation error:', error);
+
+      // Handle Foreign Key Violation (Invalid Store)
+      if (error?.code === '23503' && error?.details?.includes('store_id')) {
+        Alert.alert(
+          'Invalid Store',
+          'The selected store no longer exists in the database. Please select a different store.',
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                setSelectedStore(null);
+                setStoreModalVisible(true);
+              }
+            }
+          ]
+        );
+      } else {
+        Alert.alert(
+          'Order Failed',
+          error.message || 'Unable to create order. Please try again.',
+          [{ text: 'OK' }]
+        );
+      }
     } finally {
       setIsCheckingLocation(false);
     }

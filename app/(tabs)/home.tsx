@@ -26,23 +26,12 @@ import { useCart, Product } from '../../contexts/CartContext';
 import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
 import { useStores, Store } from '../../contexts/StoresContext';
+import { useProducts } from '../../contexts/ProductsContext';
 
 const { width } = Dimensions.get('window');
 
 // Store interface is imported from StoresContext
-// Sample products data (same as in products.tsx)
-const products: Product[] = [
-  { id: '1', name: 'Nestle Milk Pack', code: 'NMP-001', price: 250, image: 'https://via.placeholder.com/100/1a73e8/ffffff?text=Milk', category: 'Dairy', stock: 50 },
-  { id: '2', name: 'Tapal Danedar Tea', code: 'TDT-002', price: 680, image: 'https://via.placeholder.com/100/4caf50/ffffff?text=Tea', category: 'Beverages', stock: 35 },
-  { id: '3', name: 'Dalda Cooking Oil 5L', code: 'DCO-003', price: 2850, image: 'https://via.placeholder.com/100/ff9800/ffffff?text=Oil', category: 'Cooking', stock: 20 },
-  { id: '4', name: 'National Salt 800g', code: 'NST-004', price: 85, image: 'https://via.placeholder.com/100/9c27b0/ffffff?text=Salt', category: 'Spices', stock: 100 },
-  { id: '5', name: 'Shan Biryani Masala', code: 'SBM-005', price: 120, image: 'https://via.placeholder.com/100/e91e63/ffffff?text=Masala', category: 'Spices', stock: 45 },
-  { id: '6', name: 'Surf Excel 1kg', code: 'SEX-006', price: 450, image: 'https://via.placeholder.com/100/2196f3/ffffff?text=Surf', category: 'Home Care', stock: 30 },
-  { id: '7', name: 'Lux Soap Pack', code: 'LSP-007', price: 320, image: 'https://via.placeholder.com/100/00bcd4/ffffff?text=Soap', category: 'Personal Care', stock: 60 },
-  { id: '8', name: 'Colgate Toothpaste', code: 'CTP-008', price: 180, image: 'https://via.placeholder.com/100/f44336/ffffff?text=Paste', category: 'Personal Care', stock: 40 },
-  { id: '9', name: 'Sunridge Atta 10kg', code: 'SAT-009', price: 1650, image: 'https://via.placeholder.com/100/795548/ffffff?text=Atta', category: 'Grocery', stock: 25 },
-  { id: '10', name: 'Rafhan Custard', code: 'RCP-010', price: 280, image: 'https://via.placeholder.com/100/ff5722/ffffff?text=Custard', category: 'Desserts', stock: 55 },
-];
+// Products are fetched from ProductsContext
 
 const statusConfig = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
@@ -58,6 +47,7 @@ export default function HomeScreen() {
   const { getOrdersByStatus, getOrderStats, updateOrder, orders, deleteOrder } = useOrders();
   const { clearCart, addToCart, cart, updateCartItem, removeFromCart, getCartTotal } = useCart();
   const { getAllStores } = useStores();
+  const { products } = useProducts();
   const stores = getAllStores();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | OrderStatus>('all');

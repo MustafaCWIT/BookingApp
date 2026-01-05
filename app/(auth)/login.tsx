@@ -9,6 +9,8 @@ import {
   Platform,
   StatusBar,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +23,7 @@ const LoginScreen = () => {
   const [salesmanId, setSalesmanId] = useState('');
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({ salesmanId: '', pin: '' });
 
   const validate = () => {
@@ -44,15 +47,27 @@ const LoginScreen = () => {
     return valid;
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     console.log("Login button pressed, validating...");
     if (validate()) {
       console.log("Validation passed, logging in...");
-      // Get salesman name (in real app, this would come from API)
-      const salesmanName = `Salesman ${salesmanId}`;
-      login(salesmanId.trim(), salesmanName);
-      // Navigate to home screen
-      router.replace("/(tabs)/home");
+      setLoading(true);
+      try {
+        // Call login with PIN for verification
+        await login(salesmanId.trim(), '', pin);
+
+        // Navigate to home screen on success
+        router.replace("/(tabs)/home");
+      } catch (error: any) {
+        console.log("Login failed:", error.message);
+        Alert.alert(
+          'Login Failed',
+          error.message || 'Invalid credentials. Please try again.',
+          [{ text: 'OK' }]
+        );
+      } finally {
+        setLoading(false);
+      }
     } else {
       console.log("Validation failed");
     }
@@ -85,84 +100,90 @@ const LoginScreen = () => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.card}>
-          <Text style={styles.welcomeText}>Welcome Back!</Text>
-          {/* <Text style={styles.instructionText}>Sign in to continue</Text> */}
+            <Text style={styles.welcomeText}>Welcome Back!</Text>
+            {/* <Text style={styles.instructionText}>Sign in to continue</Text> */}
 
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>Salesman ID</Text>
-            <View style={[styles.inputWrapper, errors.salesmanId && styles.inputError]}>
-              <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your Salesman ID"
-                placeholderTextColor="#999"
-                value={salesmanId}
-                onChangeText={(text) => {
-                  setSalesmanId(text);
-                  if (errors.salesmanId) setErrors({ ...errors, salesmanId: '' });
-                }}
-                autoCapitalize="characters"
-              />
-            </View>
-            {errors.salesmanId ? <Text style={styles.errorText}>{errors.salesmanId}</Text> : null}
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={styles.label}>PIN Code</Text>
-            <View style={[styles.inputWrapper, errors.pin && styles.inputError]}>
-              <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your PIN"
-                placeholderTextColor="#999"
-                value={pin}
-                onChangeText={(text) => {
-                  setPin(text.replace(/[^0-9]/g, ''));
-                  if (errors.pin) setErrors({ ...errors, pin: '' });
-                }}
-                keyboardType="numeric"
-                secureTextEntry={!showPin}
-                maxLength={6}
-              />
-              <TouchableOpacity onPress={() => setShowPin(!showPin)} style={styles.eyeIcon}>
-                <Ionicons
-                  name={showPin ? 'eye-outline' : 'eye-off-outline'}
-                  size={20}
-                  color="#666"
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Salesman ID</Text>
+              <View style={[styles.inputWrapper, errors.salesmanId && styles.inputError]}>
+                <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your Salesman ID"
+                  placeholderTextColor="#999"
+                  value={salesmanId}
+                  onChangeText={(text) => {
+                    setSalesmanId(text);
+                    if (errors.salesmanId) setErrors({ ...errors, salesmanId: '' });
+                  }}
+                  autoCapitalize="characters"
                 />
-              </TouchableOpacity>
+              </View>
+              {errors.salesmanId ? <Text style={styles.errorText}>{errors.salesmanId}</Text> : null}
             </View>
-            {errors.pin ? <Text style={styles.errorText}>{errors.pin}</Text> : null}
-          </View>
 
-          {/* <TouchableOpacity style={styles.forgotPin}>
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>PIN Code</Text>
+              <View style={[styles.inputWrapper, errors.pin && styles.inputError]}>
+                <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your PIN"
+                  placeholderTextColor="#999"
+                  value={pin}
+                  onChangeText={(text) => {
+                    setPin(text.replace(/[^0-9]/g, ''));
+                    if (errors.pin) setErrors({ ...errors, pin: '' });
+                  }}
+                  keyboardType="numeric"
+                  secureTextEntry={!showPin}
+                  maxLength={6}
+                />
+                <TouchableOpacity onPress={() => setShowPin(!showPin)} style={styles.eyeIcon}>
+                  <Ionicons
+                    name={showPin ? 'eye-outline' : 'eye-off-outline'}
+                    size={20}
+                    color="#666"
+                  />
+                </TouchableOpacity>
+              </View>
+              {errors.pin ? <Text style={styles.errorText}>{errors.pin}</Text> : null}
+            </View>
+
+            {/* <TouchableOpacity style={styles.forgotPin}>
             <Text style={styles.forgotPinText}>Forgot PIN?</Text>
           </TouchableOpacity> */}
 
-          <TouchableOpacity onPress={handleLogin} activeOpacity={0.8}>
-            <LinearGradient
-              colors={['#1a73e8', '#0d47a1']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.loginButton}
-            >
-              <Ionicons name="log-in-outline" size={22} color="#fff" />
-              <Text style={styles.loginButtonText}>Sign In</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+            <TouchableOpacity onPress={handleLogin} activeOpacity={0.8} disabled={loading}>
+              <LinearGradient
+                colors={loading ? ['#999', '#777'] : ['#1a73e8', '#0d47a1']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.loginButton}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <>
+                    <Ionicons name="log-in-outline" size={22} color="#fff" />
+                    <Text style={styles.loginButtonText}>Sign In</Text>
+                  </>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
 
-          {/* <View style={styles.footer}>
+            {/* <View style={styles.footer}>
             <Ionicons name="shield-checkmark" size={16} color="#4caf50" />
             <Text style={styles.footerText}>Secure Login</Text>
           </View> */}
 
-          <View style={styles.signupFooter}>
-            <Text style={styles.signupFooterText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => router.replace('/(auth)/signup')}>
-              <Text style={styles.signupFooterLink}>Sign Up</Text>
-            </TouchableOpacity>
+            <View style={styles.signupFooter}>
+              <Text style={styles.signupFooterText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={() => router.replace('/(auth)/signup')}>
+                <Text style={styles.signupFooterLink}>Sign Up</Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

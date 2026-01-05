@@ -1,17 +1,22 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from './AuthContext';
 
 export type OrderStatus = 'draft' | 'pending' | 'approved';
 
 export interface OrderItem {
+  id?: string;
   productName: string;
   productCode: string;
   price: number;
   quantity: number;
   lineTotal: number;
+  productId?: string; // Add productId for database linkage
 }
 
 export interface Order {
   id: string;
+  storeId?: string; // Add storeId for database linkage
   storeName: string;
   storeAddress: string;
   items: OrderItem[];
@@ -23,9 +28,11 @@ export interface Order {
 
 interface OrdersContextType {
   orders: Order[];
-  addOrder: (order: Omit<Order, 'id' | 'date' | 'time'>) => void;
-  updateOrder: (id: string, updates: Partial<Order>) => void;
-  deleteOrder: (id: string) => void;
+  loading: boolean;
+  refreshOrders: () => Promise<void>;
+  addOrder: (order: Omit<Order, 'id' | 'date' | 'time'>) => Promise<void>;
+  updateOrder: (id: string, updates: Partial<Order>) => Promise<void>;
+  deleteOrder: (id: string) => Promise<void>;
   getOrdersByStatus: (status: OrderStatus | 'all') => Order[];
   getOrderStats: () => {
     draft: number;
@@ -38,33 +45,188 @@ interface OrdersContextType {
 const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
 
 export const OrdersProvider = ({ children }: { children: ReactNode }) => {
+  const { userId } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  const addOrder = (orderData: Omit<Order, 'id' | 'date' | 'time'>) => {
-    const newOrder: Order = {
-      ...orderData,
-      id: Date.now().toString(),
-      date: new Date().toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-      }),
-      time: new Date().toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }),
-    };
-    setOrders((prev) => [...prev, newOrder]);
+  // Fetch orders when userId changes
+  useEffect(() => {
+    if (userId) {
+      fetchOrders();
+    } else {
+      setOrders([]);
+    }
+  }, [userId]);
+
+  const fetchOrders = async () => {
+    if (!userId) return;
+
+    try {
+      setLoading(true);
+      // Fetch orders and their items
+      const { data, error } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          order_items (
+            *,
+            products (name, product_code, price)
+          )
+        `)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching orders:', error);
+        return;
+      }
+
+      if (data) {
+        const mappedOrders: Order[] = data.map((order: any) => ({
+          id: order.id,
+          storeId: order.store_id,
+          storeName: order.store_name,
+          storeAddress: order.store_address,
+          totalAmount: order.total_amount,
+          status: order.status,
+          date: new Date(order.created_at).toLocaleDateString('en-GB', {
+            day: 'numeric',
+            month: 'short',
+          }),
+          time: new Date(order.created_at).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }),
+          items: order.order_items.map((item: any) => ({
+            id: item.id,
+            productId: item.product_id,
+            productName: item.product_name || item.products?.name,
+            productCode: item.product_code || item.products?.product_code,
+            price: item.price,
+            quantity: item.quantity,
+            lineTotal: item.line_total,
+          })),
+        }));
+        setOrders(mappedOrders);
+      }
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const updateOrder = (id: string, updates: Partial<Order>) => {
-    setOrders((prev) =>
-      prev.map((order) => (order.id === id ? { ...order, ...updates } : order))
-    );
+  const addOrder = async (orderData: Omit<Order, 'id' | 'date' | 'time'>) => {
+    if (!userId) {
+      console.error('Cannot add order: User not logged in');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      // 1. Insert Order
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .insert([
+          {
+            user_id: userId,
+            store_id: orderData.storeId,
+            store_name: orderData.storeName,
+            store_address: orderData.storeAddress,
+            total_amount: orderData.totalAmount,
+            status: orderData.status,
+            order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, // Generate a unique order number
+          },
+        ])
+        .select()
+        .single();
+
+      if (orderError) {
+        throw orderError;
+      }
+
+      // 2. Insert Order Items
+      if (order && orderData.items.length > 0) {
+        const itemsToInsert = orderData.items.map((item) => ({
+          order_id: order.id,
+          product_id: item.productId,
+          product_code: item.productCode,
+          product_name: item.productName,
+          price: item.price,
+          quantity: item.quantity,
+          line_total: item.lineTotal,
+        }));
+
+        const { error: itemsError } = await supabase
+          .from('order_items')
+          .insert(itemsToInsert);
+
+        if (itemsError) {
+          throw itemsError;
+        }
+      }
+
+      // Refresh orders
+      await fetchOrders();
+    } catch (error) {
+      console.error('Error adding order:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const deleteOrder = (id: string) => {
-    setOrders((prev) => prev.filter((order) => order.id !== id));
+  const updateOrder = async (id: string, updates: Partial<Order>) => {
+    try {
+      setLoading(true);
+
+      // Map frontend fields to database fields
+      const dbUpdates: any = {};
+      if (updates.status) dbUpdates.status = updates.status;
+      if (updates.totalAmount) dbUpdates.total_amount = updates.totalAmount;
+      // Add other fields as needed
+
+      const { error } = await supabase
+        .from('orders')
+        .update(dbUpdates)
+        .eq('id', id);
+
+      if (error) {
+        throw error;
+      }
+
+      // Refresh orders
+      await fetchOrders();
+    } catch (error) {
+      console.error('Error updating order:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const deleteOrder = async (id: string) => {
+    try {
+      setLoading(true);
+      const { error } = await supabase
+        .from('orders')
+        .delete()
+        .eq('id', id);
+
+      if (error) {
+        throw error;
+      }
+
+      // Optimistic update
+      setOrders((prev) => prev.filter((order) => order.id !== id));
+    } catch (error) {
+      console.error('Error deleting order:', error);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const getOrdersByStatus = (status: OrderStatus | 'all'): Order[] => {
@@ -85,6 +247,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     <OrdersContext.Provider
       value={{
         orders,
+        loading,
+        refreshOrders: fetchOrders,
         addOrder,
         updateOrder,
         deleteOrder,

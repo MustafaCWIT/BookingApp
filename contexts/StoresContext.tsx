@@ -11,11 +11,13 @@ export interface Store {
     latitude: number;
     longitude: number;
     registered_by?: string;
+    imageUrl?: string;
 }
 
 interface StoresContextType {
     getAllStores: () => Store[];
     addStore: (store: Omit<Store, 'id'>) => Promise<void>;
+    deleteStore: (id: string) => Promise<void>;
     getRegisteredStores: () => Store[];
     loading: boolean;
     refreshStores: () => Promise<void>;
@@ -51,6 +53,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     latitude: Number(store.latitude),
                     longitude: Number(store.longitude),
                     registered_by: store.registered_by,
+                    imageUrl: store.image_url,
                 }));
                 setStores(mappedStores);
             }
@@ -85,6 +88,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                         longitude: store.longitude,
                         is_default: false,
                         registered_by: userId,
+                        image_url: store.imageUrl,
                     },
                 ])
                 .select()
@@ -104,10 +108,41 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     latitude: Number(data.latitude),
                     longitude: Number(data.longitude),
                     registered_by: data.registered_by,
+                    imageUrl: data.image_url,
                 };
-                setStores((prev) => [...prev, newStore]);
+                setStores((prevStores) => [...prevStores, newStore]);
+
+                // Also insert into user_stores for redundancy if needed, but primary link is registered_by
+                await supabase.from('user_stores').insert([
+                    {
+                        user_id: userId,
+                        store_id: data.id,
+                        role: 'owner', // Creator is owner
+                    },
+                ]);
             }
         } catch (error) {
+            throw error;
+        }
+    };
+
+    // Delete store
+    const deleteStore = async (id: string) => {
+        try {
+            const { error } = await supabase
+                .from('stores')
+                .delete()
+                .eq('id', id);
+
+            if (error) {
+                console.error('Error deleting store:', error);
+                throw error;
+            }
+
+            // Update local state
+            setStores((prevStores) => prevStores.filter((store) => store.id !== id));
+        } catch (error) {
+            console.error('Error deleting store:', error);
             throw error;
         }
     };
@@ -131,6 +166,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             value={{
                 getAllStores,
                 addStore,
+                deleteStore,
                 getRegisteredStores,
                 loading,
                 refreshStores,

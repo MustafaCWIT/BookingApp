@@ -238,7 +238,11 @@ const ProductSelectionScreen = () => {
       {selectedStore ? (
         <View style={styles.selectedStoreInfo}>
           <View style={styles.storeIconBox}>
-            <Ionicons name="storefront" size={22} color="#1a73e8" />
+            {selectedStore.imageUrl ? (
+              <Image source={{ uri: selectedStore.imageUrl }} style={styles.storeIconImage} />
+            ) : (
+              <Ionicons name="storefront" size={22} color="#1a73e8" />
+            )}
           </View>
           <View style={styles.selectedStoreText}>
             <Text style={styles.selectedStoreName}>{selectedStore.name}</Text>
@@ -1108,6 +1112,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
+    overflow: 'hidden', // Ensure image respects border radius
+  },
+  storeIconImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
   },
   selectStoreTitle: {
     fontSize: 22,

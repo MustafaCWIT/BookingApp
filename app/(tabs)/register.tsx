@@ -12,7 +12,11 @@ import {
     KeyboardAvoidingView,
     Platform,
     Animated,
+    Image,
+    Keyboard,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { supabase } from '../../lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import MapView, { Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,8 +29,32 @@ const RegisterScreen = () => {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const [showRegisterForm, setShowRegisterForm] = useState(false);
-    const { addStore, getRegisteredStores, refreshStores } = useStores();
+    const { addStore, deleteStore, getRegisteredStores, refreshStores } = useStores();
     const registeredStores = getRegisteredStores();
+
+    // ... existing code ...
+
+    const handleDelete = (storeId: string, storeName: string) => {
+        Alert.alert(
+            'Delete Store',
+            `Are you sure you want to delete "${storeName}"?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await deleteStore(storeId);
+                            Alert.alert('Success', 'Store deleted successfully');
+                        } catch (error) {
+                            Alert.alert('Error', 'Failed to delete store');
+                        }
+                    },
+                },
+            ]
+        );
+    };
 
     // Refresh stores when screen gathers focus
     useEffect(() => {
@@ -45,8 +73,67 @@ const RegisterScreen = () => {
     const [customerNameError, setCustomerNameError] = useState('');
     const [phoneError, setPhoneError] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [storeImage, setStoreImage] = useState<string | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
 
     const successAnimation = new Animated.Value(0);
+
+    const pickImage = async () => {
+        try {
+            // Request permissions
+            const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+            if (status !== 'granted') {
+                Alert.alert('Permission needed', 'Please grant permission to access your photos.');
+                return;
+            }
+
+            const result = await ImagePicker.launchImageLibraryAsync({
+                mediaTypes: ['images'],
+                allowsEditing: true,
+                aspect: [4, 3],
+                quality: 0.5, // Compress for faster upload
+            });
+
+            if (!result.canceled) {
+                setStoreImage(result.assets[0].uri);
+            }
+        } catch (error) {
+            Alert.alert('Error', 'Failed to pick image');
+        }
+    };
+
+    const uploadImage = async (uri: string) => {
+        try {
+            const response = await fetch(uri);
+            const blob = await response.blob();
+            const arrayBuffer = await new Response(blob).arrayBuffer();
+
+            // Generate unique filename
+            const fileExt = uri.split('.').pop() || 'jpg';
+            const fileName = `store_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
+            const filePath = `stores/${fileName}`;
+
+            const { error: uploadError } = await supabase.storage
+                .from('bookingApp')
+                .upload(filePath, arrayBuffer, {
+                    contentType: blob.type || 'image/jpeg',
+                    upsert: false
+                });
+
+            if (uploadError) {
+                throw uploadError;
+            }
+
+            const { data } = supabase.storage
+                .from('bookingApp')
+                .getPublicUrl(filePath);
+
+            return data.publicUrl;
+        } catch (error) {
+            console.error('Upload error:', error);
+            throw error;
+        }
+    };
 
     // Initial location request when form is opened
     useEffect(() => {
@@ -161,7 +248,15 @@ const RegisterScreen = () => {
             setPhoneError('Phone number is required');
             isValid = false;
         } else {
-            setPhoneError('');
+
+            const pakPhoneRegex = /^((\+92)|(92)|0)?3\d{9}$/;
+
+            if (!pakPhoneRegex.test(phoneNumber.replace(/\s/g, ''))) {
+                setPhoneError('Invalid Phone Number. Use 03xx-xxxxxxx');
+                isValid = false;
+            } else {
+                setPhoneError('');
+            }
         }
 
         if (latitude === null || longitude === null) {
@@ -173,6 +268,7 @@ const RegisterScreen = () => {
     };
 
     const handleSubmit = async () => {
+        Keyboard.dismiss();
         if (!validateForm()) {
             return;
         }
@@ -180,6 +276,18 @@ const RegisterScreen = () => {
         setIsSubmitting(true);
 
         try {
+            let imageUrl = null;
+            if (storeImage) {
+                setIsUploading(true);
+                try {
+                    imageUrl = await uploadImage(storeImage);
+                } catch (err) {
+                    Alert.alert('Upload Failed', 'Failed to upload store image. Proceeding without image.');
+                } finally {
+                    setIsUploading(false);
+                }
+            }
+
             // Add store to context
             await addStore({
                 name: storeName.trim(),
@@ -188,6 +296,7 @@ const RegisterScreen = () => {
                 phone: phoneNumber.trim(),
                 latitude: latitude!,
                 longitude: longitude!,
+                imageUrl: imageUrl || undefined,
             });
 
             // Show success animation
@@ -217,6 +326,7 @@ const RegisterScreen = () => {
                             setStoreName('');
                             setCustomerName('');
                             setPhoneNumber('');
+                            setStoreImage(null);
                             setShowRegisterForm(false);
                         },
                     },
@@ -244,7 +354,7 @@ const RegisterScreen = () => {
                 <View style={styles.headerContent}>
                     <Text style={styles.headerTitle}>Register Customer</Text>
                 </View>
-                <Text style={styles.headerSubtitle}>Manage your customer stores</Text>
+
             </LinearGradient>
 
             {!showRegisterForm ? (
@@ -254,8 +364,14 @@ const RegisterScreen = () => {
                             <Text style={styles.sectionTitle}>Your Registered Stores</Text>
                             {registeredStores.map((store) => (
                                 <View key={store.id} style={styles.storeCard}>
-                                    <View style={styles.storeIcon}>
-                                        <Ionicons name="storefront" size={24} color="#1a73e8" />
+                                    <View style={styles.storeImageContainer}>
+                                        {store.imageUrl ? (
+                                            <Image source={{ uri: store.imageUrl }} style={styles.storeListImage} />
+                                        ) : (
+                                            <View style={styles.storeListIconPlaceholder}>
+                                                <Ionicons name="storefront" size={24} color="#1a73e8" />
+                                            </View>
+                                        )}
                                     </View>
                                     <View style={styles.storeDetails}>
                                         <Text style={styles.storeName}>{store.name}</Text>
@@ -264,10 +380,26 @@ const RegisterScreen = () => {
                                                 <Ionicons name="person" size={12} /> {store.customerName}
                                             </Text>
                                         )}
-                                        <Text style={styles.storeAddress}>
-                                            <Ionicons name="call" size={12} /> {store.phone}
-                                        </Text>
+
+                                        <View style={styles.storeAddressContainer}>
+                                            <Ionicons name="location" size={12} color="#666" style={styles.storeAddressIcon} />
+                                            <Text style={styles.storeAddressText} numberOfLines={2}>
+                                                {store.address}
+                                            </Text>
+                                        </View>
+                                        <View style={styles.storeAddressContainer}>
+                                            <Ionicons name="call" size={12} color="#666" style={styles.storeAddressIcon} />
+                                            <Text style={styles.storeAddressText}>
+                                                {store.phone}
+                                            </Text>
+                                        </View>
                                     </View>
+                                    <TouchableOpacity
+                                        style={styles.deleteButton}
+                                        onPress={() => handleDelete(store.id, store.name)}
+                                    >
+                                        <Ionicons name="trash-outline" size={20} color="#ff4444" />
+                                    </TouchableOpacity>
                                 </View>
                             ))}
                         </ScrollView>
@@ -394,6 +526,32 @@ const RegisterScreen = () => {
                                     </View>
                                 </View>
                             )}
+                        </View>
+
+                        {/* Store Image Picker */}
+                        <View style={styles.card}>
+                            <View style={styles.cardHeader}>
+                                <Ionicons name="image" size={24} color="#1a73e8" />
+                                <Text style={styles.cardTitle}>Store Image</Text>
+                            </View>
+
+                            <TouchableOpacity style={styles.imagePickerBtn} onPress={pickImage}>
+                                {storeImage ? (
+                                    <View style={styles.imagePreviewContainer}>
+                                        <Image source={{ uri: storeImage }} style={styles.imagePreview} />
+                                        <View style={styles.imageEditOverlay}>
+                                            <Ionicons name="camera" size={20} color="#fff" />
+                                            <Text style={styles.imageEditText}>Change</Text>
+                                        </View>
+                                    </View>
+                                ) : (
+                                    <View style={styles.imagePlaceholder}>
+                                        <Ionicons name="camera-outline" size={40} color="#666" />
+                                        <Text style={styles.imagePlaceholderText}>Take or Pick a Photo</Text>
+                                        <Text style={styles.imagePlaceholderSubText}>Help identify the store location</Text>
+                                    </View>
+                                )}
+                            </TouchableOpacity>
                         </View>
 
                         {/* Store Information Card */}
@@ -632,24 +790,47 @@ const styles = StyleSheet.create({
     storeCard: {
         flexDirection: 'row',
         backgroundColor: '#fff',
-        borderRadius: 16,
-        padding: 16,
+        borderRadius: 12,
+        padding: 12,
         marginBottom: 12,
+        alignItems: 'center',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.05,
         shadowRadius: 4,
         elevation: 2,
+    },
+    storeImageContainer: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        overflow: 'hidden',
+        marginRight: 16,
+    },
+    storeListImage: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
+    },
+    storeListIconPlaceholder: {
+        width: '100%',
+        height: '100%',
+        backgroundColor: '#e3f2fd',
+        justifyContent: 'center',
         alignItems: 'center',
     },
-    storeIcon: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+    storeIcon: { // Keep for backward compatibility if erroneously referenced elsewhere, or remove if specific
+        width: 50,
+        height: 50,
+        borderRadius: 25,
         backgroundColor: '#e3f2fd',
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 16,
+    },
+    deleteButton: {
+        padding: 8,
+        marginLeft: 'auto',
     },
     storeDetails: {
         flex: 1,
@@ -663,11 +844,22 @@ const styles = StyleSheet.create({
     customerName: {
         fontSize: 14,
         color: '#666',
+        marginBottom: 4,
+    },
+    storeAddressContainer: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
         marginBottom: 2,
     },
-    storeAddress: {
+    storeAddressIcon: {
+        marginTop: 2,
+        marginRight: 4,
+    },
+    storeAddressText: {
         fontSize: 13,
         color: '#666',
+        flex: 1,
+        lineHeight: 18,
     },
     fab: {
         position: 'absolute',
@@ -803,6 +995,60 @@ const styles = StyleSheet.create({
         color: '#fff',
         fontSize: 10,
         fontWeight: '700',
+    },
+    imagePickerBtn: {
+        width: '100%',
+        height: 200,
+        borderRadius: 12,
+        overflow: 'hidden',
+        backgroundColor: '#f5f7fa',
+        borderWidth: 1,
+        borderColor: '#e8ecf4',
+        borderStyle: 'dashed',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    imagePreviewContainer: {
+        width: '100%',
+        height: '100%',
+        position: 'relative',
+    },
+    imagePreview: {
+        width: '100%',
+        height: '100%',
+        resizeMode: 'cover',
+    },
+    imageEditOverlay: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 8,
+    },
+    imageEditText: {
+        color: '#fff',
+        marginLeft: 8,
+        fontWeight: '600',
+        fontSize: 14,
+    },
+    imagePlaceholder: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    imagePlaceholderText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#1a1a2e',
+        marginTop: 12,
+    },
+    imagePlaceholderSubText: {
+        fontSize: 12,
+        color: '#666',
+        marginTop: 4,
     },
     coordinatesGrid: {
         flexDirection: 'row',

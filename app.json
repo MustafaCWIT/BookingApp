@@ -50,6 +50,13 @@
           "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to verify you are at the store when placing orders.",
           "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to use your location to verify you are at the store when placing orders."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "The app accesses your photos to let you upload a store image.",
+          "cameraPermission": "The app accesses your camera to take a photo of your store."
+        }
       ]
     ],
     "experiments": {

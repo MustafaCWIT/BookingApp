@@ -8,6 +8,7 @@ import {
   StatusBar,
   TextInput,
   RefreshControl,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,9 +17,12 @@ import { useAdmin, AdminStore } from '../../contexts/AdminContext';
 
 export default function StoresScreen() {
   const insets = useSafeAreaInsets();
-  const { stores, loading, refreshData } = useAdmin();
+  const { stores, loading, refreshData, deleteStores } = useAdmin();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'default' | 'registered'>('all');
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedStores, setSelectedStores] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Filter stores
   let filteredStores = stores;
@@ -41,11 +45,89 @@ export default function StoresScreen() {
   const defaultCount = stores.filter(s => s.isDefault).length;
   const registeredCount = stores.filter(s => !s.isDefault).length;
 
+  const toggleStoreSelection = (storeId: string) => {
+    setSelectedStores(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(storeId)) {
+        newSet.delete(storeId);
+      } else {
+        newSet.add(storeId);
+      }
+      return newSet;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    const allIds = filteredStores.map(s => s.id);
+    setSelectedStores(new Set(allIds));
+  };
+
+  const clearSelection = () => {
+    setSelectedStores(new Set());
+    setSelectionMode(false);
+  };
+
+  const handleDeleteSelected = () => {
+    if (selectedStores.size === 0) return;
+
+    Alert.alert(
+      'Delete Stores',
+      `Are you sure you want to delete ${selectedStores.size} store${selectedStores.size > 1 ? 's' : ''}? This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setIsDeleting(true);
+            try {
+              await deleteStores(Array.from(selectedStores));
+              Alert.alert('Success', `${selectedStores.size} store${selectedStores.size > 1 ? 's' : ''} deleted successfully`);
+              clearSelection();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete stores. Please try again.');
+            } finally {
+              setIsDeleting(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const isSelected = (storeId: string) => selectedStores.has(storeId);
+
   const renderStoreCard = ({ item }: { item: AdminStore }) => (
-    <View style={styles.storeCard}>
+    <TouchableOpacity
+      style={[styles.storeCard, isSelected(item.id) && styles.storeCardSelected]}
+      onPress={() => {
+        if (selectionMode) {
+          toggleStoreSelection(item.id);
+        }
+      }}
+      onLongPress={() => {
+        if (!selectionMode) {
+          setSelectionMode(true);
+          toggleStoreSelection(item.id);
+        }
+      }}
+      activeOpacity={selectionMode ? 0.7 : 1}
+    >
       <View style={styles.cardHeader}>
+        {selectionMode && (
+          <TouchableOpacity
+            style={styles.checkboxContainer}
+            onPress={() => toggleStoreSelection(item.id)}
+          >
+            <View style={[styles.checkbox, isSelected(item.id) && styles.checkboxSelected]}>
+              {isSelected(item.id) && (
+                <Ionicons name="checkmark" size={14} color="#fff" />
+              )}
+            </View>
+          </TouchableOpacity>
+        )}
         <View style={styles.storeIconContainer}>
-          <Ionicons name="storefront" size={22} color={item.isDefault ? '#2196f3' : '#d32f2f'} />
+          <Ionicons name="storefront" size={18} color={item.isDefault ? '#2196f3' : '#d32f2f'} />
         </View>
         <View style={styles.storeInfo}>
           <View style={styles.nameRow}>
@@ -57,12 +139,12 @@ export default function StoresScreen() {
             </View>
           </View>
           <View style={styles.addressRow}>
-            <Ionicons name="location-outline" size={14} color="#666" />
-            <Text style={styles.storeAddress}>{item.address}</Text>
+            <Ionicons name="location-outline" size={12} color="#666" />
+            <Text style={styles.storeAddress} numberOfLines={1}>{item.address}</Text>
           </View>
           {item.phone && (
             <View style={styles.addressRow}>
-              <Ionicons name="call-outline" size={14} color="#666" />
+              <Ionicons name="call-outline" size={12} color="#666" />
               <Text style={styles.storeAddress}>{item.phone}</Text>
             </View>
           )}
@@ -71,7 +153,7 @@ export default function StoresScreen() {
 
       {!item.isDefault && item.registeredByName && (
         <View style={styles.registeredByContainer}>
-          <Ionicons name="person-outline" size={14} color="#666" />
+          <Ionicons name="person-outline" size={12} color="#666" />
           <Text style={styles.registeredByText}>
             Registered by <Text style={styles.registeredByName}>{item.registeredByName}</Text>
           </Text>
@@ -88,7 +170,7 @@ export default function StoresScreen() {
           <Text style={styles.coordinateValue}>{item.longitude.toFixed(6)}</Text>
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
@@ -97,10 +179,31 @@ export default function StoresScreen() {
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
-        <View style={styles.headerContent}>
-          <Text style={styles.headerTitle}>Stores</Text>
-          <Text style={styles.headerSubtitle}>{stores.length} Total Stores</Text>
-        </View>
+        {selectionMode ? (
+          <View style={styles.selectionHeader}>
+            <TouchableOpacity style={styles.headerActionBtn} onPress={clearSelection}>
+              <Ionicons name="close" size={24} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.selectionCount}>{selectedStores.size} selected</Text>
+            <View style={styles.selectionActions}>
+              <TouchableOpacity style={styles.headerActionBtn} onPress={selectAllFiltered}>
+                <Ionicons name="checkbox-outline" size={22} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.headerActionBtn, styles.deleteBtn]}
+                onPress={handleDeleteSelected}
+                disabled={selectedStores.size === 0 || isDeleting}
+              >
+                <Ionicons name="trash-outline" size={22} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <View style={styles.headerContent}>
+            <Text style={styles.headerTitle}>Stores</Text>
+            <Text style={styles.headerSubtitle}>{stores.length} Total Stores</Text>
+          </View>
+        )}
       </LinearGradient>
 
       {/* Filter Tabs */}
@@ -186,6 +289,33 @@ const styles = StyleSheet.create({
   headerContent: {
     marginTop: 10,
   },
+  selectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  selectionCount: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  selectionActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerActionBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteBtn: {
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
   headerTitle: {
     fontSize: 24,
     fontWeight: '700',
@@ -199,27 +329,27 @@ const styles = StyleSheet.create({
   filterTabs: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingTop: 16,
-    gap: 8,
+    paddingTop: 12,
+    gap: 6,
   },
   filterTab: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 10,
     backgroundColor: '#fff',
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
     elevation: 2,
   },
   filterTabActive: {
     backgroundColor: '#d32f2f',
   },
   filterTabText: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
     color: '#666',
   },
@@ -259,27 +389,52 @@ const styles = StyleSheet.create({
   },
   storeCard: {
     backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  storeCardSelected: {
+    backgroundColor: '#ffebee',
+    borderWidth: 1,
+    borderColor: '#d32f2f',
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
+  checkboxContainer: {
+    marginRight: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingTop: 8,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#ccc',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  checkboxSelected: {
+    backgroundColor: '#d32f2f',
+    borderColor: '#d32f2f',
+  },
   storeIconContainer: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 38,
+    height: 38,
+    borderRadius: 10,
     backgroundColor: '#f5f7fa',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
   },
   storeInfo: {
     flex: 1,
@@ -288,32 +443,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   storeName: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
     color: '#1a1a2e',
     flex: 1,
-    marginRight: 8,
+    marginRight: 6,
   },
   typeBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
   typeText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
   },
   addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: 4,
+    marginTop: 2,
   },
   storeAddress: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#666',
     flex: 1,
   },
@@ -321,14 +476,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f5f7fa',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    marginTop: 12,
-    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    marginTop: 8,
+    gap: 4,
   },
   registeredByText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#666',
   },
   registeredByName: {
@@ -337,23 +492,23 @@ const styles = StyleSheet.create({
   },
   coordinatesRow: {
     flexDirection: 'row',
-    marginTop: 12,
-    paddingTop: 12,
+    marginTop: 8,
+    paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: '#f0f2f5',
-    gap: 20,
+    gap: 16,
   },
   coordinateItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
   },
   coordinateLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#666',
   },
   coordinateValue: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: '#1a1a2e',
   },

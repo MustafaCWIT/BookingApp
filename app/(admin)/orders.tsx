@@ -32,6 +32,23 @@ export default function OrdersScreen() {
   const [selectedSalesman, setSelectedSalesman] = useState<string | 'all'>('all');
   const [viewModalVisible, setViewModalVisible] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+  const [salesmanModalVisible, setSalesmanModalVisible] = useState(false);
+  const [salesmanSearchQuery, setSalesmanSearchQuery] = useState('');
+
+  // Get selected salesman name for display
+  const getSelectedSalesmanName = () => {
+    if (selectedSalesman === 'all') return 'All Salesmen';
+    const salesman = salesmen.find(s => s.salesmanId === selectedSalesman);
+    return salesman ? salesman.salesmanName : 'All Salesmen';
+  };
+
+  // Filter salesmen by search query
+  const filteredSalesmen = salesmanSearchQuery.trim()
+    ? salesmen.filter(s =>
+        s.salesmanName.toLowerCase().includes(salesmanSearchQuery.toLowerCase()) ||
+        s.salesmanId.toLowerCase().includes(salesmanSearchQuery.toLowerCase())
+      )
+    : salesmen;
 
   const formatCurrency = (amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
@@ -238,29 +255,26 @@ export default function OrdersScreen() {
         </View>
       </View>
 
-      {/* Salesman Filter */}
+      {/* Salesman Filter Dropdown */}
       <View style={styles.salesmanFilterWrapper}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.salesmanFilterContent}>
+        <TouchableOpacity
+          style={styles.salesmanDropdown}
+          onPress={() => setSalesmanModalVisible(true)}
+        >
+          <View style={styles.salesmanDropdownLeft}>
+            <Ionicons name="person" size={18} color="#d32f2f" />
+            <Text style={styles.salesmanDropdownText}>{getSelectedSalesmanName()}</Text>
+          </View>
+          <Ionicons name="chevron-down" size={20} color="#666" />
+        </TouchableOpacity>
+        {selectedSalesman !== 'all' && (
           <TouchableOpacity
-            style={[styles.salesmanChip, selectedSalesman === 'all' && styles.salesmanChipActive]}
+            style={styles.clearSalesmanBtn}
             onPress={() => setSelectedSalesman('all')}
           >
-            <Text style={[styles.salesmanChipText, selectedSalesman === 'all' && styles.salesmanChipTextActive]}>
-              All Salesmen
-            </Text>
+            <Ionicons name="close-circle" size={20} color="#999" />
           </TouchableOpacity>
-          {salesmen.map(s => (
-            <TouchableOpacity
-              key={s.id}
-              style={[styles.salesmanChip, selectedSalesman === s.salesmanId && styles.salesmanChipActive]}
-              onPress={() => setSelectedSalesman(s.salesmanId)}
-            >
-              <Text style={[styles.salesmanChipText, selectedSalesman === s.salesmanId && styles.salesmanChipTextActive]}>
-                {s.salesmanName}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+        )}
       </View>
 
       {/* Orders List */}
@@ -412,6 +426,110 @@ export default function OrdersScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Salesman Selection Modal */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={salesmanModalVisible}
+        onRequestClose={() => {
+          setSalesmanModalVisible(false);
+          setSalesmanSearchQuery('');
+        }}
+        statusBarTranslucent={true}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.salesmanModalContainer}>
+            <View style={styles.salesmanModalHeader}>
+              <Text style={styles.salesmanModalTitle}>Select Salesman</Text>
+              <TouchableOpacity onPress={() => {
+                setSalesmanModalVisible(false);
+                setSalesmanSearchQuery('');
+              }}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Search Box */}
+            <View style={styles.salesmanSearchBox}>
+              <Ionicons name="search" size={18} color="#999" />
+              <TextInput
+                style={styles.salesmanSearchInput}
+                placeholder="Search by name or ID..."
+                placeholderTextColor="#999"
+                value={salesmanSearchQuery}
+                onChangeText={setSalesmanSearchQuery}
+                autoCapitalize="none"
+              />
+              {salesmanSearchQuery.trim().length > 0 && (
+                <TouchableOpacity onPress={() => setSalesmanSearchQuery('')}>
+                  <Ionicons name="close-circle" size={18} color="#999" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Salesman List */}
+            <FlatList
+              data={[{ id: 'all', salesmanId: 'all', salesmanName: 'All Salesmen', orderCount: orders.length }, ...filteredSalesmen]}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.salesmanListContent}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[
+                    styles.salesmanListItem,
+                    selectedSalesman === item.salesmanId && styles.salesmanListItemActive
+                  ]}
+                  onPress={() => {
+                    setSelectedSalesman(item.salesmanId);
+                    setSalesmanModalVisible(false);
+                    setSalesmanSearchQuery('');
+                  }}
+                >
+                  <View style={styles.salesmanListItemLeft}>
+                    <View style={[
+                      styles.salesmanAvatar,
+                      selectedSalesman === item.salesmanId && styles.salesmanAvatarActive
+                    ]}>
+                      <Text style={[
+                        styles.salesmanAvatarText,
+                        selectedSalesman === item.salesmanId && styles.salesmanAvatarTextActive
+                      ]}>
+                        {item.salesmanId === 'all' ? 'A' : item.salesmanName.charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.salesmanListItemInfo}>
+                      <View style={styles.salesmanListItemRow}>
+                        <Text style={[
+                          styles.salesmanListItemName,
+                          selectedSalesman === item.salesmanId && styles.salesmanListItemNameActive
+                        ]} numberOfLines={1}>
+                          {item.salesmanName}
+                        </Text>
+                        <View style={styles.salesmanOrderCountBadge}>
+                          <Text style={styles.salesmanOrderCountText}>{item.orderCount} orders</Text>
+                        </View>
+                      </View>
+                      {item.salesmanId !== 'all' && (
+                        <Text style={styles.salesmanListItemId}>ID: {item.salesmanId}</Text>
+                      )}
+                    </View>
+                  </View>
+                  {selectedSalesman === item.salesmanId && (
+                    <Ionicons name="checkmark-circle" size={24} color="#d32f2f" />
+                  )}
+                </TouchableOpacity>
+              )}
+              ListEmptyComponent={
+                <View style={styles.salesmanEmptyState}>
+                  <Ionicons name="person-outline" size={48} color="#ccc" />
+                  <Text style={styles.salesmanEmptyText}>No salesmen found</Text>
+                </View>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -512,31 +630,163 @@ const styles = StyleSheet.create({
     color: '#1a1a2e',
   },
   salesmanFilterWrapper: {
-    paddingTop: 12,
-  },
-  salesmanFilterContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 16,
+    paddingTop: 12,
     gap: 8,
   },
-  salesmanChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
+  salesmanDropdown: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e8ecf4',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 44,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
-  salesmanChipActive: {
-    backgroundColor: '#d32f2f',
-    borderColor: '#d32f2f',
+  salesmanDropdownLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
-  salesmanChipText: {
-    fontSize: 13,
-    color: '#666',
+  salesmanDropdownText: {
+    fontSize: 14,
     fontWeight: '500',
+    color: '#1a1a2e',
   },
-  salesmanChipTextActive: {
+  clearSalesmanBtn: {
+    padding: 4,
+  },
+  // Salesman Modal Styles
+  salesmanModalContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    height: '70%',
+    paddingTop: 20,
+  },
+  salesmanModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8ecf4',
+  },
+  salesmanModalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  salesmanSearchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f5f7fa',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 44,
+    marginHorizontal: 20,
+    marginTop: 16,
+    marginBottom: 8,
+    gap: 10,
+  },
+  salesmanSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1a1a2e',
+  },
+  salesmanListContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+  },
+  salesmanListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    marginTop: 8,
+    backgroundColor: '#fff',
+  },
+  salesmanListItemActive: {
+    backgroundColor: '#ffebee',
+  },
+  salesmanListItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  salesmanListItemInfo: {
+    flex: 1,
+  },
+  salesmanListItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  salesmanOrderCountBadge: {
+    backgroundColor: '#f5f7fa',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  salesmanOrderCountText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#666',
+  },
+  salesmanAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f5f7fa',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  salesmanAvatarActive: {
+    backgroundColor: '#d32f2f',
+  },
+  salesmanAvatarText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#666',
+  },
+  salesmanAvatarTextActive: {
     color: '#fff',
+  },
+  salesmanListItemName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#1a1a2e',
+    flexShrink: 1,
+  },
+  salesmanListItemNameActive: {
+    color: '#d32f2f',
+  },
+  salesmanListItemId: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+  },
+  salesmanEmptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  salesmanEmptyText: {
+    fontSize: 14,
+    color: '#999',
+    marginTop: 12,
   },
   ordersList: {
     padding: 16,

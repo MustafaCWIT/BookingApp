@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { supabase } from '../lib/supabase';
+import { supabase, Distribution } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
 export type OrderStatus = 'draft' | 'pending' | 'approved' | 'rejected';
@@ -75,6 +75,7 @@ export interface NewStoreData {
   latitude: number;
   longitude: number;
   imageUrl?: string;
+  distributionId: string;
 }
 
 export interface NewSalesmanData {
@@ -94,6 +95,28 @@ export interface NewOrderItem {
   lineTotal: number;
 }
 
+
+export interface AdminDistribution extends Distribution {
+  userCount: number;
+  storeCount: number;
+  productCount: number;
+}
+
+export interface NewDistributionData {
+  name: string;
+  code: string;
+  description?: string;
+}
+
+export interface DistributionUser {
+  id: string; // user_distribution id
+  userId: string;
+  userName: string;
+  email: string | null;
+  isDefault: boolean;
+  assignedAt: string;
+}
+
 export interface NewOrderData {
   salesmanUserId: string;
   storeId: string;
@@ -108,6 +131,7 @@ interface AdminContextType {
   salesmen: AdminSalesman[];
   orders: AdminOrder[];
   stores: AdminStore[];
+  distributions: AdminDistribution[];
   stats: AdminStats;
   loading: boolean;
   refreshData: () => Promise<void>;
@@ -121,6 +145,13 @@ interface AdminContextType {
   createOrder: (orderData: NewOrderData) => Promise<void>;
   getOrdersByStatus: (status: OrderStatus | 'all') => AdminOrder[];
   getOrdersBySalesman: (salesmanId: string) => AdminOrder[];
+  addDistribution: (data: NewDistributionData) => Promise<void>;
+  updateDistribution: (id: string, data: Partial<NewDistributionData>) => Promise<void>;
+  toggleDistributionStatus: (id: string, isActive: boolean) => Promise<void>;
+  getDistributionUsers: (distributionId: string) => Promise<DistributionUser[]>;
+  assignUserToDistribution: (userId: string, distributionId: string) => Promise<void>;
+  removeUserFromDistribution: (id: string) => Promise<void>;
+  setUserDefaultDistribution: (id: string, userId: string) => Promise<void>;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
@@ -130,6 +161,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const [salesmen, setSalesmen] = useState<AdminSalesman[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [stores, setStores] = useState<AdminStore[]>([]);
+  const [distributions, setDistributions] = useState<AdminDistribution[]>([]);
   const [stats, setStats] = useState<AdminStats>({
     totalSalesmen: 0,
     activeSalesmen: 0,
@@ -157,6 +189,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         fetchSalesmen(),
         fetchOrders(),
         fetchStores(),
+        fetchDistributions(),
       ]);
     } catch (error) {
       console.error('Error fetching admin data:', error);
@@ -504,6 +537,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+
+
   const addStore = async (storeData: NewStoreData) => {
     try {
       const { data, error } = await supabase
@@ -517,6 +552,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
           is_default: true,
           registered_by: null,
           image_url: storeData.imageUrl || null,
+          distribution_id: storeData.distributionId,
         }])
         .select()
         .single();
@@ -728,12 +764,241 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const fetchDistributions = async () => {
+    try {
+      const { data: distData, error: distError } = await supabase
+        .from('distributions')
+        .select('*')
+        .order('name');
+
+      if (distError) throw distError;
+
+      // Fetch counts for each distribution
+      // This is a bit expensive, in a real app we might want to paginate or use a view
+      const distributionsWithStats = await Promise.all(distData.map(async (dist) => {
+        const { count: userCount } = await supabase
+          .from('user_distributions')
+          .select('*', { count: 'exact', head: true })
+          .eq('distribution_id', dist.id);
+
+        const { count: storeCount } = await supabase
+          .from('stores')
+          .select('*', { count: 'exact', head: true })
+          .eq('distribution_id', dist.id);
+
+        const { count: productCount } = await supabase
+          .from('products')
+          .select('*', { count: 'exact', head: true })
+          .eq('distribution_id', dist.id);
+
+        return {
+          id: dist.id,
+          name: dist.name,
+          code: dist.code,
+          description: dist.description,
+          isActive: dist.is_active,
+          userCount: userCount || 0,
+          storeCount: storeCount || 0,
+          productCount: productCount || 0,
+        };
+      }));
+
+      setDistributions(distributionsWithStats);
+    } catch (error) {
+      console.error('Error fetching distributions:', error);
+    }
+  };
+
+  const addDistribution = async (data: NewDistributionData) => {
+    try {
+      const { data: newDist, error } = await supabase
+        .from('distributions')
+        .insert([{
+          name: data.name,
+          code: data.code,
+          description: data.description,
+          is_active: true
+        }])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const adminDist: AdminDistribution = {
+        id: newDist.id,
+        name: newDist.name,
+        code: newDist.code,
+        description: newDist.description,
+        isActive: newDist.is_active,
+        userCount: 0,
+        storeCount: 0,
+        productCount: 0,
+      };
+
+      setDistributions(prev => [...prev, adminDist].sort((a, b) => a.name.localeCompare(b.name)));
+    } catch (error) {
+      console.error('Error adding distribution:', error);
+      throw error;
+    }
+  };
+
+  const updateDistribution = async (id: string, data: Partial<NewDistributionData>) => {
+    try {
+      const { error } = await supabase
+        .from('distributions')
+        .update({
+          name: data.name,
+          code: data.code,
+          description: data.description
+        })
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setDistributions(prev => prev.map(d =>
+        d.id === id ? { ...d, ...data } : d
+      ));
+    } catch (error) {
+      console.error('Error updating distribution:', error);
+      throw error;
+    }
+  };
+
+  const toggleDistributionStatus = async (id: string, isActive: boolean) => {
+    try {
+      const { error } = await supabase
+        .from('distributions')
+        .update({ is_active: isActive })
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setDistributions(prev => prev.map(d =>
+        d.id === id ? { ...d, isActive } : d
+      ));
+    } catch (error) {
+      console.error('Error toggling distribution status:', error);
+      throw error;
+    }
+  };
+
+  const getDistributionUsers = async (distributionId: string): Promise<DistributionUser[]> => {
+    try {
+      const { data, error } = await supabase
+        .from('user_distributions')
+        .select(`
+                id,
+                is_default,
+                created_at,
+                users (
+                    id,
+                    salesman_name,
+                    email
+                )
+            `)
+        .eq('distribution_id', distributionId);
+
+      if (error) throw error;
+
+      return data.map((item: any) => ({
+        id: item.id,
+        userId: item.users.id,
+        userName: item.users.salesman_name,
+        email: item.users.email,
+        isDefault: item.is_default,
+        assignedAt: item.created_at,
+      }));
+    } catch (error) {
+      console.error('Error fetching distribution users:', error);
+      throw error;
+    }
+  };
+
+  const assignUserToDistribution = async (userId: string, distributionId: string) => {
+    try {
+      // Check if assignment already exists
+      const { data: existing } = await supabase
+        .from('user_distributions')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('distribution_id', distributionId)
+        .single();
+
+      if (existing) {
+        throw new Error('User is already assigned to this distribution');
+      }
+
+      // Check if this is the first assignment (make default if so)
+      const { count } = await supabase
+        .from('user_distributions')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userId);
+
+      const isDefault = count === 0;
+
+      const { error } = await supabase
+        .from('user_distributions')
+        .insert([{
+          user_id: userId,
+          distribution_id: distributionId,
+          is_default: isDefault
+        }]);
+
+      if (error) throw error;
+
+      // Refresh distributions counts
+      fetchDistributions();
+    } catch (error) {
+      console.error('Error assigning user to distribution:', error);
+      throw error;
+    }
+  };
+
+  const removeUserFromDistribution = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('user_distributions')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // Refresh distributions counts
+      fetchDistributions();
+    } catch (error) {
+      console.error('Error removing user from distribution:', error);
+      throw error;
+    }
+  };
+
+  const setUserDefaultDistribution = async (id: string, userId: string) => {
+    try {
+      // First unsets default for all user's distributions
+      await supabase
+        .from('user_distributions')
+        .update({ is_default: false })
+        .eq('user_id', userId);
+
+      // Set new default
+      const { error } = await supabase
+        .from('user_distributions')
+        .update({ is_default: true })
+        .eq('id', id);
+
+      if (error) throw error;
+    } catch (error) {
+      console.error('Error setting default distribution:', error);
+      throw error;
+    }
+  };
+
   return (
     <AdminContext.Provider
       value={{
         salesmen,
         orders,
         stores,
+        distributions,
         stats,
         loading,
         refreshData: fetchAllData,
@@ -747,6 +1012,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         createOrder,
         getOrdersByStatus,
         getOrdersBySalesman,
+        addDistribution,
+        updateDistribution,
+        toggleDistributionStatus,
+        getDistributionUsers,
+        assignUserToDistribution,
+        removeUserFromDistribution,
+        setUserDefaultDistribution,
       }}
     >
       {children}

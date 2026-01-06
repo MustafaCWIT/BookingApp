@@ -16,6 +16,7 @@ import {
   Animated,
   Image,
   Keyboard,
+  Modal,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
@@ -29,7 +30,9 @@ import { StoreImage } from '../../components/StoreImage';
 
 export default function StoresScreen() {
   const insets = useSafeAreaInsets();
-  const { stores, loading, refreshData, deleteStores, addStore } = useAdmin();
+  const { stores, distributions, loading, refreshData, deleteStores, addStore } = useAdmin();
+  const [selectedDistributionId, setSelectedDistributionId] = useState('');
+  const [distModalVisible, setDistModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'default' | 'registered'>('all');
   const [selectionMode, setSelectionMode] = useState(false);
@@ -301,6 +304,7 @@ export default function StoresScreen() {
     setCapturedAddress('');
     setLatitude(null);
     setLongitude(null);
+    setSelectedDistributionId('');
     setStoreNameError('');
     setPhoneError('');
     setStoreImage(null);
@@ -327,6 +331,11 @@ export default function StoresScreen() {
       }
     } else {
       setPhoneError('');
+    }
+
+    if (!selectedDistributionId) {
+      Alert.alert('Distribution Required', 'Please select a distribution for this store.');
+      isValid = false;
     }
 
     if (latitude === null || longitude === null) {
@@ -365,6 +374,7 @@ export default function StoresScreen() {
         latitude: latitude!,
         longitude: longitude!,
         imageUrl: imageUrl || undefined,
+        distributionId: selectedDistributionId,
       });
 
       // Show success animation
@@ -634,6 +644,22 @@ export default function StoresScreen() {
               </View>
 
               <View style={styles.formGroup}>
+                <Text style={styles.label}>Distribution *</Text>
+                <TouchableOpacity
+                  style={styles.inputWrapper}
+                  onPress={() => setDistModalVisible(true)}
+                >
+                  <Ionicons name="business-outline" size={20} color="#999" />
+                  <Text style={[styles.input, !selectedDistributionId && { color: '#999' }]}>
+                    {selectedDistributionId
+                      ? distributions.find(d => d.id === selectedDistributionId)?.name
+                      : 'Select Distribution'}
+                  </Text>
+                  <Ionicons name="chevron-down" size={20} color="#999" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.formGroup}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <Text style={styles.label}>Store Address</Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -709,7 +735,7 @@ export default function StoresScreen() {
             <View style={styles.infoCard}>
               <Ionicons name="information-circle" size={20} color="#d32f2f" />
               <Text style={styles.infoText}>
-                The store location will be automatically set to your current GPS coordinates. 
+                The store location will be automatically set to your current GPS coordinates.
               </Text>
             </View>
 
@@ -769,6 +795,75 @@ export default function StoresScreen() {
             <Text style={styles.successText}>Store Added!</Text>
           </View>
         </Animated.View>
+
+        {/* Distribution Selection Modal */}
+        <Modal
+          animationType="slide"
+          transparent={true}
+          visible={distModalVisible}
+          onRequestClose={() => setDistModalVisible(false)}
+          statusBarTranslucent={true}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Select Distribution</Text>
+                <TouchableOpacity onPress={() => setDistModalVisible(false)}>
+                  <Ionicons name="close" size={24} color="#666" />
+                </TouchableOpacity>
+              </View>
+
+              <FlatList
+                data={distributions.filter(d => d.isActive)}
+                keyExtractor={(item) => item.id}
+                contentContainerStyle={styles.modalListContent}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[
+                      styles.modalListItem,
+                      selectedDistributionId === item.id && styles.modalListItemActive
+                    ]}
+                    onPress={() => {
+                      setSelectedDistributionId(item.id);
+                      setDistModalVisible(false);
+                    }}
+                  >
+                    <View style={[
+                      styles.modalIcon,
+                      selectedDistributionId === item.id && styles.modalIconActive
+                    ]}>
+                      <Ionicons
+                        name="business"
+                        size={20}
+                        color={selectedDistributionId === item.id ? '#fff' : '#666'}
+                      />
+                    </View>
+                    <View>
+                      <Text style={[
+                        styles.modalItemText,
+                        selectedDistributionId === item.id && styles.modalItemTextActive
+                      ]}>
+                        {item.name}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: selectedDistributionId === item.id ? '#d32f2f' : '#666' }}>
+                        {item.code}
+                      </Text>
+                    </View>
+                    {selectedDistributionId === item.id && (
+                      <Ionicons name="checkmark-circle" size={24} color="#d32f2f" />
+                    )}
+                  </TouchableOpacity>
+                )}
+                ListEmptyComponent={
+                  <View style={styles.modalEmptyState}>
+                    <Ionicons name="business-outline" size={48} color="#ccc" />
+                    <Text style={styles.emptyStateText}>No active distributions found</Text>
+                  </View>
+                }
+              />
+            </View>
+          </View>
+        </Modal>
       </View>
     );
   }
@@ -1463,11 +1558,87 @@ const styles = StyleSheet.create({
   },
   successContent: {
     alignItems: 'center',
+    backgroundColor: '#fff',
+    padding: 30,
+    borderRadius: 20,
   },
   successText: {
-    fontSize: 28,
+    marginTop: 20,
+    fontSize: 24,
     fontWeight: '700',
-    color: '#fff',
-    marginTop: 16,
+    color: '#4caf50',
+  },
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '80%',
+    minHeight: '40%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1a1a2e',
+  },
+  modalListContent: {
+    padding: 20,
+  },
+  modalListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    backgroundColor: '#f5f7fa',
+  },
+  modalListItemActive: {
+    backgroundColor: '#ffebee',
+    borderWidth: 1,
+    borderColor: '#d32f2f',
+  },
+  modalIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#e0e0e0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  modalIconActive: {
+    backgroundColor: '#d32f2f',
+  },
+  modalItemText: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  modalItemTextActive: {
+    color: '#d32f2f',
+  },
+  modalEmptyState: {
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyStateText: {
+    color: '#999',
+    marginTop: 10,
   },
 });
+

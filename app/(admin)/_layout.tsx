@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AdminProvider } from "../../contexts/AdminContext";
 
@@ -13,8 +14,8 @@ export default function AdminLayout() {
             backgroundColor: "#fff",
             borderTopWidth: 1,
             borderTopColor: "#e8ecf4",
-            height: 70,
-            paddingBottom: 12,
+            height: Platform.OS === 'android' ? 60 : 70,
+            paddingBottom: Platform.OS === 'android' ? 8 : 12,
             paddingTop: 8,
           },
           tabBarLabelStyle: {
@@ -28,8 +29,8 @@ export default function AdminLayout() {
           name="dashboard"
           options={{
             title: "Dashboard",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="stats-chart" size={size} color={color} />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="stats-chart" size={24} color={color} />
             ),
           }}
         />
@@ -37,8 +38,17 @@ export default function AdminLayout() {
           name="salesmen"
           options={{
             title: "Salesmen",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="people" size={size} color={color} />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="people" size={24} color={color} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="distributions"
+          options={{
+            title: "Distributions",
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="business" size={24} color={color} />
             ),
           }}
         />
@@ -46,8 +56,8 @@ export default function AdminLayout() {
           name="orders"
           options={{
             title: "Orders",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="receipt" size={size} color={color} />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="receipt" size={24} color={color} />
             ),
           }}
         />
@@ -55,8 +65,8 @@ export default function AdminLayout() {
           name="stores"
           options={{
             title: "Stores",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="storefront" size={size} color={color} />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="storefront" size={24} color={color} />
             ),
           }}
         />
@@ -64,8 +74,8 @@ export default function AdminLayout() {
           name="products"
           options={{
             title: "Products",
-            tabBarIcon: ({ color, size }) => (
-              <Ionicons name="cube" size={size} color={color} />
+            tabBarIcon: ({ color }) => (
+              <Ionicons name="cube" size={24} color={color} />
             ),
           }}
         />

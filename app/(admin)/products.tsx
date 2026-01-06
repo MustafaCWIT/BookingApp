@@ -20,6 +20,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAdmin } from '../../contexts/AdminContext';
 import { supabase } from '../../lib/supabase';
 
 interface Product {
@@ -41,6 +42,7 @@ interface NewProductData {
   category: string;
   stock: number;
   imageUrl?: string;
+  distributionId: string;
 }
 
 const DEFAULT_CATEGORIES = [
@@ -58,6 +60,7 @@ const DEFAULT_CATEGORIES = [
 
 export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
+  const { distributions } = useAdmin();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -70,12 +73,14 @@ export default function ProductsScreen() {
   const [newProductPrice, setNewProductPrice] = useState('');
   const [newProductCategory, setNewProductCategory] = useState('');
   const [newProductStock, setNewProductStock] = useState('');
+  const [newProductDistributionId, setNewProductDistributionId] = useState('');
   const [productImage, setProductImage] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
 
   // Category dropdown state
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+  const [distModalVisible, setDistModalVisible] = useState(false);
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
 
   // Get unique categories from existing products + default categories
@@ -197,6 +202,7 @@ export default function ProductsScreen() {
           stock: productData.stock,
           image_url: productData.imageUrl || null,
           is_active: true,
+          distribution_id: productData.distributionId,
         }])
         .select()
         .single();
@@ -230,8 +236,11 @@ export default function ProductsScreen() {
     setNewProductName('');
     setNewProductCode('');
     setNewProductPrice('');
+    setNewProductCode('');
+    setNewProductPrice('');
     setNewProductCategory('');
     setNewProductStock('');
+    setNewProductDistributionId('');
     setProductImage(null);
   };
 
@@ -246,6 +255,10 @@ export default function ProductsScreen() {
     }
     if (!newProductPrice.trim() || isNaN(Number(newProductPrice))) {
       Alert.alert('Error', 'Valid price is required');
+      return;
+    }
+    if (!newProductDistributionId) {
+      Alert.alert('Error', 'Please select a distribution');
       return;
     }
 
@@ -265,6 +278,7 @@ export default function ProductsScreen() {
         category: newProductCategory.trim() || 'Uncategorized',
         stock: Number(newProductStock) || 0,
         imageUrl,
+        distributionId: newProductDistributionId,
       });
       Alert.alert('Success', 'Product added successfully');
       setAddModalVisible(false);
@@ -547,6 +561,22 @@ export default function ProductsScreen() {
                 </View>
 
                 <View style={styles.inputGroup}>
+                  <Text style={styles.inputLabel}>Distribution *</Text>
+                  <TouchableOpacity
+                    style={styles.dropdownWrapper}
+                    onPress={() => setDistModalVisible(true)}
+                  >
+                    <Ionicons name="business-outline" size={20} color="#999" />
+                    <Text style={[styles.dropdownText, !newProductDistributionId && styles.dropdownPlaceholder]}>
+                      {newProductDistributionId
+                        ? distributions.find(d => d.id === newProductDistributionId)?.name
+                        : 'Select distribution'}
+                    </Text>
+                    <Ionicons name="chevron-down" size={20} color="#999" />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Category</Text>
                   <TouchableOpacity
                     style={styles.dropdownWrapper}
@@ -698,6 +728,76 @@ export default function ProductsScreen() {
                 <View style={styles.categoryEmptyState}>
                   <Ionicons name="pricetag-outline" size={48} color="#ccc" />
                   <Text style={styles.categoryEmptyText}>No categories found</Text>
+                </View>
+              }
+            />
+          </View>
+        </View>
+      </Modal>
+
+      {/* Distribution Selection Modal */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={distModalVisible}
+        onRequestClose={() => setDistModalVisible(false)}
+        statusBarTranslucent={true}
+      >
+        <View style={styles.categoryModalOverlay}>
+          <View style={styles.categoryModalContainer}>
+            <View style={styles.categoryModalHeader}>
+              <Text style={styles.categoryModalTitle}>Select Distribution</Text>
+              <TouchableOpacity onPress={() => setDistModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+
+            <FlatList
+              data={distributions.filter(d => d.isActive)}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.categoryListContent}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[
+                    styles.categoryListItem,
+                    newProductDistributionId === item.id && styles.categoryListItemActive
+                  ]}
+                  onPress={() => {
+                    setNewProductDistributionId(item.id);
+                    setDistModalVisible(false);
+                  }}
+                >
+                  <View style={[
+                    styles.categoryAvatar,
+                    newProductDistributionId === item.id && styles.categoryAvatarActive
+                  ]}>
+                    <Ionicons
+                      name="business"
+                      size={16}
+                      color={newProductDistributionId === item.id ? '#fff' : '#666'}
+                    />
+                  </View>
+                  <View>
+                    <Text style={[
+                      styles.categoryListItemText,
+                      newProductDistributionId === item.id && styles.categoryListItemTextActive
+                    ]}>
+                      {item.name}
+                    </Text>
+                    <Text style={{ fontSize: 12, color: newProductDistributionId === item.id ? '#eee' : '#999' }}>
+                      {item.code}
+                    </Text>
+                  </View>
+                  {newProductDistributionId === item.id && (
+                    <Ionicons name="checkmark-circle" size={24} color="#d32f2f" />
+                  )}
+                </TouchableOpacity>
+              )}
+              ListEmptyComponent={
+                <View style={styles.categoryEmptyState}>
+                  <Ionicons name="business-outline" size={48} color="#ccc" />
+                  <Text style={styles.categoryEmptyText}>No active distributions found</Text>
                 </View>
               }
             />

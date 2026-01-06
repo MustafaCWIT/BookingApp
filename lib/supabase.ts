@@ -26,6 +26,7 @@ export interface Database {
                     email: string | null;
                     phone: string | null;
                     pin: string | null;
+                    role: 'salesman' | 'admin';
                     is_active: boolean;
                     created_at: string;
                     updated_at: string;
@@ -38,6 +39,7 @@ export interface Database {
                     email?: string | null;
                     phone?: string | null;
                     pin?: string | null;
+                    role?: 'salesman' | 'admin';
                     is_active?: boolean;
                     created_at?: string;
                     updated_at?: string;
@@ -50,6 +52,7 @@ export interface Database {
                     email?: string | null;
                     phone?: string | null;
                     pin?: string | null;
+                    role?: 'salesman' | 'admin';
                     is_active?: boolean;
                     created_at?: string;
                     updated_at?: string;

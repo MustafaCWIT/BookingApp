@@ -534,7 +534,7 @@ const ProductSelectionScreen = () => {
                 style={styles.cartList}
                 contentContainerStyle={styles.cartListContent}
                 renderItem={({ item }) => (
-                  <View style={styles.cartItem}>
+                  <View style={[styles.cartItem, isCheckingLocation && styles.cartItemDisabled]}>
                     <Image source={{ uri: item.product.image }} style={styles.cartItemImage} />
                     <View style={styles.cartItemInfo}>
                       <Text style={styles.cartItemName}>{item.product.name}</Text>
@@ -547,19 +547,21 @@ const ProductSelectionScreen = () => {
                       <Text style={styles.cartItemTotal}>
                         {formatCurrency(item.product.price * item.quantity)}
                       </Text>
-                      <View style={styles.cartQtyControl}>
+                      <View style={[styles.cartQtyControl, isCheckingLocation && styles.cartQtyControlDisabled]}>
                         <TouchableOpacity
                           style={styles.cartQtyBtn}
                           onPress={() => updateCart(item.product, -1)}
+                          disabled={isCheckingLocation}
                         >
-                          <Ionicons name="remove" size={16} color="#666" />
+                          <Ionicons name="remove" size={16} color={isCheckingLocation ? "#ccc" : "#666"} />
                         </TouchableOpacity>
-                        <Text style={styles.cartQtyText}>{item.quantity}</Text>
+                        <Text style={[styles.cartQtyText, isCheckingLocation && styles.cartQtyTextDisabled]}>{item.quantity}</Text>
                         <TouchableOpacity
                           style={styles.cartQtyBtn}
                           onPress={() => updateCart(item.product, 1)}
+                          disabled={isCheckingLocation}
                         >
-                          <Ionicons name="add" size={16} color="#666" />
+                          <Ionicons name="add" size={16} color={isCheckingLocation ? "#ccc" : "#666"} />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -1366,6 +1368,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#1a1a2e',
     paddingHorizontal: 8,
+  },
+  cartQtyTextDisabled: {
+    color: '#ccc',
+  },
+  cartItemDisabled: {
+    opacity: 0.7,
+  },
+  cartQtyControlDisabled: {
+    backgroundColor: '#f5f5f5',
+    borderColor: '#e0e0e0',
   },
   emptyCart: {
     alignItems: 'center',

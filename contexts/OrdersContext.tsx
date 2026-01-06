@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 
-export type OrderStatus = 'draft' | 'pending' | 'approved';
+export type OrderStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
 export interface OrderItem {
   id?: string;
@@ -40,6 +40,7 @@ interface OrdersContextType {
     draft: number;
     pending: number;
     approved: number;
+    rejected: number;
     total: number;
   };
   getUnexportedOrders: () => Order[];
@@ -241,6 +242,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       draft: orders.filter((o) => o.status === 'draft').length,
       pending: orders.filter((o) => o.status === 'pending').length,
       approved: orders.filter((o) => o.status === 'approved').length,
+      rejected: orders.filter((o) => o.status === 'rejected').length,
       total: orders.reduce((sum, o) => sum + o.totalAmount, 0),
     };
   };

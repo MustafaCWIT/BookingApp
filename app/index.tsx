@@ -5,13 +5,17 @@ import { useAuth } from "../contexts/AuthContext";
 
 export default function Index() {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isAdmin } = useAuth();
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.replace("/(tabs)/home");
+      if (isAdmin) {
+        router.replace("/(admin)/dashboard");
+      } else {
+        router.replace("/(tabs)/home");
+      }
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isAdmin]);
 
   return <LoginScreen />;
 }

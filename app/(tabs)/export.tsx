@@ -26,7 +26,7 @@ const { width } = Dimensions.get('window');
 const ExportScreen = () => {
   const insets = useSafeAreaInsets();
   const { salesmanId, salesmanName } = useAuth();
-  const { getUnexportedOrders, markOrdersAsExported } = useOrders();
+  const { getUnexportedOrders, markOrdersAsExported, orders } = useOrders();
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -34,6 +34,7 @@ const ExportScreen = () => {
 
   // Get only unexported orders
   const unexportedOrders = getUnexportedOrders();
+  const hasAnyOrders = orders.length > 0;
 
   const formatCurrency = (amount: number) => `Rs ${amount.toLocaleString()}`;
 
@@ -313,10 +314,11 @@ const ExportScreen = () => {
     }
   };
 
-  const statusConfig = {
+  const statusConfig: Record<string, { color: string; bg: string; label: string }> = {
     draft: { color: '#ff9800', bg: '#fff3e0', label: 'Draft' },
     pending: { color: '#2196f3', bg: '#e3f2fd', label: 'Pending' },
     approved: { color: '#4caf50', bg: '#e8f5e9', label: 'Approved' },
+    rejected: { color: '#f44336', bg: '#ffebee', label: 'Rejected' },
   };
 
   const renderStatCard = (icon: string, label: string, value: string | number, color: string) => (
@@ -477,9 +479,19 @@ const ExportScreen = () => {
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="checkmark-circle-outline" size={64} color="#4caf50" />
-            <Text style={styles.emptyTitle}>All Caught Up!</Text>
-            <Text style={styles.emptySubtitle}>All orders have been exported</Text>
+            {hasAnyOrders ? (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={64} color="#4caf50" />
+                <Text style={styles.emptyTitle}>All Caught Up!</Text>
+                <Text style={styles.emptySubtitle}>All orders have been exported</Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="document-outline" size={64} color="#ccc" />
+                <Text style={styles.emptyTitle}>No Orders Yet</Text>
+                <Text style={styles.emptySubtitle}>Create your first order to see it here</Text>
+              </>
+            )}
           </View>
         }
       />

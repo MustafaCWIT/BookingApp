@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { hashPin, verifyPin } from '../utils/pinUtils';
 
+type UserRole = 'salesman' | 'admin';
+
 interface AuthContextType {
   salesmanId: string | null;
   userId: string | null;
@@ -10,6 +12,8 @@ interface AuthContextType {
   email: string | null;
   phone: string | null;
   isAuthenticated: boolean;
+  role: UserRole | null;
+  isAdmin: boolean;
   session: Session | null;
   login: (id: string, name: string, pin?: string) => Promise<void>;
   signup: (id: string, name: string, email?: string, phone?: string, pin?: string) => Promise<void>;
@@ -24,6 +28,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [salesmanName, setSalesmanName] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [phone, setPhone] = useState<string | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
   const [session, setSession] = useState<Session | null>(null);
 
   // Check for existing session on mount
@@ -57,6 +62,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setSalesmanName(null);
     setEmail(null);
     setPhone(null);
+    setRole(null);
   };
 
   const fetchUserProfile = async (authUserId: string) => {
@@ -77,6 +83,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSalesmanName(data.salesman_name);
         setEmail(data.email);
         setPhone(data.phone);
+        setRole(data.role || 'salesman');
       }
     } catch (error) {
       // Silent fail on session restore
@@ -111,6 +118,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setSalesmanName(userData.salesman_name);
       setEmail(userData.email);
       setPhone(userData.phone);
+      setRole(userData.role || 'salesman');
 
       return; // Success
     } catch (error: any) {
@@ -186,6 +194,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email,
         phone,
         isAuthenticated: !!salesmanId,
+        role,
+        isAdmin: role === 'admin',
         session,
         login,
         signup,

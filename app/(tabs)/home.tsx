@@ -34,10 +34,11 @@ const { width } = Dimensions.get('window');
 // Store interface is imported from StoresContext
 // Products are fetched from ProductsContext
 
-const statusConfig = {
+const statusConfig: Record<string, { color: string; bg: string; icon: string; label: string }> = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
   pending: { color: '#2196f3', bg: '#e3f2fd', icon: 'time', label: 'Pending' },
   approved: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-circle', label: 'Approved' },
+  rejected: { color: '#f44336', bg: '#ffebee', icon: 'close-circle', label: 'Rejected' },
 };
 
 export default function HomeScreen() {
@@ -472,6 +473,7 @@ export default function HomeScreen() {
     { key: 'draft', label: 'Draft', count: stats.draft },
     { key: 'pending', label: 'Pending', count: stats.pending },
     { key: 'approved', label: 'Approved', count: stats.approved },
+    { key: 'rejected', label: 'Rejected', count: stats.rejected },
   ];
 
   return (

@@ -19,9 +19,13 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const navigation = useNavigation();
-  const { salesmanId, salesmanName, email, phone, logout } = useAuth();
+  const { salesmanId, salesmanName, email, phone, logout, isAdmin } = useAuth();
   const { orders, getOrderStats } = useOrders();
   const stats = getOrderStats();
+
+  // Theme colors based on role
+  const primaryColor = isAdmin ? '#d32f2f' : '#1a73e8';
+  const primaryDarkColor = isAdmin ? '#b71c1c' : '#0d47a1';
 
 
 
@@ -42,10 +46,10 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
+      <StatusBar barStyle="light-content" backgroundColor={primaryColor} translucent={false} />
 
       {/* Header */}
-      <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
+      <LinearGradient colors={[primaryColor, primaryDarkColor]} style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerContent}>
           <TouchableOpacity
             style={styles.backBtn}
@@ -66,7 +70,7 @@ export default function SettingsScreen() {
         {/* Profile Card */}
         <View style={styles.profileCard}>
           <View style={styles.avatarContainer}>
-            <View style={styles.avatar}>
+            <View style={[styles.avatar, { backgroundColor: primaryColor, shadowColor: primaryColor }]}>
               <Text style={styles.avatarText}>
                 {(salesmanName || 'U').charAt(0).toUpperCase()}
               </Text>
@@ -76,13 +80,13 @@ export default function SettingsScreen() {
             </View>
           </View>
           <Text style={styles.profileName}>{displayName}</Text>
-          <Text style={styles.profileId}>ID: {displayId}</Text>
+          <Text style={styles.profileId}>{isAdmin ? 'Admin' : `ID: ${displayId}`}</Text>
         </View>
 
         {/* Profile Information Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="information-circle" size={20} color="#1a73e8" />
+            <Ionicons name="information-circle" size={20} color={primaryColor} />
             <Text style={styles.sectionTitle}>Profile Information</Text>
           </View>
 
@@ -100,7 +104,7 @@ export default function SettingsScreen() {
             <View style={styles.infoRow}>
               <View style={styles.infoLeft}>
                 <Ionicons name="id-card-outline" size={20} color="#666" />
-                <Text style={styles.infoLabel}>Salesman ID</Text>
+                <Text style={styles.infoLabel}>{isAdmin ? 'Admin ID' : 'Salesman ID'}</Text>
               </View>
               <Text style={styles.infoValue}>{displayId}</Text>
             </View>
@@ -136,14 +140,14 @@ export default function SettingsScreen() {
         {/* Statistics Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Ionicons name="stats-chart-outline" size={20} color="#1a73e8" />
+            <Ionicons name="stats-chart-outline" size={20} color={primaryColor} />
             <Text style={styles.sectionTitle}>Statistics</Text>
           </View>
 
           <View style={styles.statsGrid}>
             <View style={styles.statCard}>
-              <View style={[styles.statIcon, { backgroundColor: '#e3f2fd' }]}>
-                <Ionicons name="document-text-outline" size={24} color="#1a73e8" />
+              <View style={[styles.statIcon, { backgroundColor: isAdmin ? '#ffebee' : '#e3f2fd' }]}>
+                <Ionicons name="document-text-outline" size={24} color={primaryColor} />
               </View>
               <Text style={styles.statValue}>{orders.length}</Text>
               <Text style={styles.statLabel}>Total Orders</Text>

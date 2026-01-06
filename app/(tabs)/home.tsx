@@ -355,6 +355,23 @@ export default function HomeScreen() {
     );
   };
 
+  const handleResubmitOrder = (orderId: string) => {
+    Alert.alert(
+      'Resubmit Order',
+      'Are you sure you want to resubmit this rejected order for approval?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Resubmit',
+          onPress: () => {
+            updateOrder(orderId, { status: 'pending' });
+            Alert.alert('Success', 'Order resubmitted for approval!');
+          },
+        },
+      ]
+    );
+  };
+
   const handleDeleteOrder = (orderId: string) => {
     Alert.alert(
       'Delete Order',
@@ -435,7 +452,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.cardActions}>
-          {item.status === 'draft' && (
+          {(item.status === 'draft' || item.status === 'rejected') && (
             <TouchableOpacity
               style={styles.actionBtn}
               onPress={() => handleEditOrder(item)}
@@ -461,6 +478,14 @@ export default function HomeScreen() {
               onPress={() => handleSubmitOrder(item.id)}
             >
               <Ionicons name="checkmark-circle" size={20} color="#fff" />
+            </TouchableOpacity>
+          )}
+          {item.status === 'rejected' && (
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.resubmitBtn]}
+              onPress={() => handleResubmitOrder(item.id)}
+            >
+              <Ionicons name="refresh" size={20} color="#fff" />
             </TouchableOpacity>
           )}
         </View>
@@ -1168,6 +1193,9 @@ const styles = StyleSheet.create({
   },
   submitBtn: {
     backgroundColor: '#1a73e8',
+  },
+  resubmitBtn: {
+    backgroundColor: '#ff9800',
   },
   deleteBtn: {
     backgroundColor: '#ffebee',

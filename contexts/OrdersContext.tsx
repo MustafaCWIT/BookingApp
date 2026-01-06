@@ -24,13 +24,15 @@ export interface Order {
   date: string;
   time: string;
   status: OrderStatus;
+  exported: boolean; // Track if order has been exported
+  locationVerified: boolean; // Track if order was placed at store location
 }
 
 interface OrdersContextType {
   orders: Order[];
   loading: boolean;
   refreshOrders: () => Promise<void>;
-  addOrder: (order: Omit<Order, 'id' | 'date' | 'time'>) => Promise<void>;
+  addOrder: (order: Omit<Order, 'id' | 'date' | 'time' | 'exported' | 'locationVerified'> & { locationVerified: boolean }) => Promise<void>;
   updateOrder: (id: string, updates: Partial<Order>) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
   getOrdersByStatus: (status: OrderStatus | 'all') => Order[];
@@ -40,6 +42,8 @@ interface OrdersContextType {
     approved: number;
     total: number;
   };
+  getUnexportedOrders: () => Order[];
+  markOrdersAsExported: (orderIds: string[]) => Promise<void>;
 }
 
 const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
@@ -88,6 +92,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           storeAddress: order.store_address,
           totalAmount: order.total_amount,
           status: order.status,
+          exported: order.exported || false,
+          locationVerified: order.location_verified ?? true, // Default to true for existing orders
           date: new Date(order.created_at).toLocaleDateString('en-GB', {
             day: 'numeric',
             month: 'short',
@@ -116,7 +122,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const addOrder = async (orderData: Omit<Order, 'id' | 'date' | 'time'>) => {
+  const addOrder = async (orderData: Omit<Order, 'id' | 'date' | 'time' | 'exported'> & { locationVerified: boolean }) => {
     if (!userId) {
       return;
     }
@@ -135,6 +141,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             store_address: orderData.storeAddress,
             total_amount: orderData.totalAmount,
             status: orderData.status,
+            location_verified: orderData.locationVerified,
             order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, // Generate a unique order number
           },
         ])
@@ -238,6 +245,38 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     };
   };
 
+  const getUnexportedOrders = (): Order[] => {
+    return orders.filter((order) => !order.exported);
+  };
+
+  const markOrdersAsExported = async (orderIds: string[]) => {
+    if (orderIds.length === 0) return;
+
+    try {
+      setLoading(true);
+
+      const { error } = await supabase
+        .from('orders')
+        .update({ exported: true })
+        .in('id', orderIds);
+
+      if (error) {
+        throw error;
+      }
+
+      // Update local state
+      setOrders((prev) =>
+        prev.map((order) =>
+          orderIds.includes(order.id) ? { ...order, exported: true } : order
+        )
+      );
+    } catch (error) {
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <OrdersContext.Provider
       value={{
@@ -249,6 +288,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
         deleteOrder,
         getOrdersByStatus,
         getOrderStats,
+        getUnexportedOrders,
+        markOrdersAsExported,
       }}
     >
       {children}

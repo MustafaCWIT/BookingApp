@@ -105,6 +105,38 @@ const ProductSelectionScreen = () => {
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const [isCheckingLocation, setIsCheckingLocation] = useState(false);
 
+  const createOrder = async (locationVerified: boolean = false) => {
+    const orderItems = cart.map(item => ({
+      productId: item.product.id,
+      productName: item.product.name,
+      productCode: item.product.code,
+      price: item.product.price,
+      quantity: item.quantity,
+      lineTotal: item.product.price * item.quantity,
+    }));
+
+    // Add order using OrdersContext
+    await addOrder({
+      storeId: selectedStore!.id,
+      storeName: selectedStore!.name,
+      storeAddress: selectedStore!.address,
+      items: orderItems,
+      totalAmount: cartTotal,
+      status: 'draft',
+      locationVerified,
+    });
+
+    // Clear cart and close modal
+    clearCart();
+    setCartVisible(false);
+    setSelectedStore(null);
+
+    Alert.alert('Success', 'Order created successfully!');
+
+    // Navigate to home screen
+    router.push('/(tabs)/home');
+  };
+
   const handleConfirmOrder = async () => {
     if (!selectedStore || cart.length === 0) {
       return;
@@ -117,14 +149,24 @@ const ProductSelectionScreen = () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(
-          'Location Permission Required',
-          'Please enable location access to verify you are at the store location.',
+          'Location Unavailable',
+          'Location permission not granted. Do you want to confirm the order without location verification?',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Location.requestForegroundPermissionsAsync() },
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+            {
+              text: 'Confirm Anyway',
+              onPress: async () => {
+                try {
+                  await createOrder(false); // Not location verified
+                } catch (error: any) {
+                  handleOrderError(error);
+                } finally {
+                  setIsCheckingLocation(false);
+                }
+              }
+            },
           ]
         );
-        setIsCheckingLocation(false);
         return;
       }
 
@@ -133,10 +175,23 @@ const ProductSelectionScreen = () => {
       if (!isLocationEnabled) {
         Alert.alert(
           'Location Services Disabled',
-          'Please enable location services in your device settings to continue.',
-          [{ text: 'OK' }]
+          'Location services are disabled. Do you want to confirm the order without location verification?',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+            {
+              text: 'Confirm Anyway',
+              onPress: async () => {
+                try {
+                  await createOrder(false); // Not location verified
+                } catch (error: any) {
+                  handleOrderError(error);
+                } finally {
+                  setIsCheckingLocation(false);
+                }
+              }
+            },
+          ]
         );
-        setIsCheckingLocation(false);
         return;
       }
 
@@ -165,68 +220,77 @@ const ProductSelectionScreen = () => {
         const distance = formatDistance(distanceMeters);
         Alert.alert(
           'Location Mismatch',
-          `You are not at the store location. You are approximately ${distance} away from ${selectedStore.name}.\n\nPlease be within 100 meters of the store to place an order.`,
-          [{ text: 'OK' }]
+          `You are approximately ${distance} away from ${selectedStore.name}. Do you still want to confirm the order?`,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+            {
+              text: 'Confirm Anyway',
+              onPress: async () => {
+                try {
+                  await createOrder(false); // Not location verified - outside geofence
+                } catch (error: any) {
+                  handleOrderError(error);
+                } finally {
+                  setIsCheckingLocation(false);
+                }
+              }
+            },
+          ]
         );
-        setIsCheckingLocation(false);
         return;
       }
 
       // Location verified - proceed with order creation
-      const orderItems = cart.map(item => ({
-        productId: item.product.id,
-        productName: item.product.name,
-        productCode: item.product.code,
-        price: item.product.price,
-        quantity: item.quantity,
-        lineTotal: item.product.price * item.quantity,
-      }));
-
-      // Add order using OrdersContext
-      await addOrder({
-        storeId: selectedStore.id,
-        storeName: selectedStore.name,
-        storeAddress: selectedStore.address, // Using the store's address (Location Name)
-        items: orderItems,
-        totalAmount: cartTotal,
-        status: 'draft',
-      });
-
-      // Clear cart and close modal
-      clearCart();
-      setCartVisible(false);
-      setSelectedStore(null);
-
-      Alert.alert('Success', 'Order created successfully!');
-
-      // Navigate to home screen
-      router.push('/(tabs)/home');
+      await createOrder(true); // Location verified - within geofence
     } catch (error: any) {
-
-      // Handle Foreign Key Violation (Invalid Store)
-      if (error?.code === '23503' && error?.details?.includes('store_id')) {
-        Alert.alert(
-          'Invalid Store',
-          'The selected store no longer exists in the database. Please select a different store.',
-          [
-            {
-              text: 'OK',
-              onPress: () => {
-                setSelectedStore(null);
-                setStoreModalVisible(true);
+      // Show confirm anyway option for any location-related error
+      Alert.alert(
+        'Location Error',
+        'Unable to verify your location. Do you want to confirm the order without location verification?',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+          {
+            text: 'Confirm Anyway',
+            onPress: async () => {
+              try {
+                await createOrder(false); // Not location verified - error occurred
+              } catch (orderError: any) {
+                handleOrderError(orderError);
+              } finally {
+                setIsCheckingLocation(false);
               }
             }
-          ]
-        );
-      } else {
-        Alert.alert(
-          'Order Failed',
-          error.message || 'Unable to create order. Please try again.',
-          [{ text: 'OK' }]
-        );
-      }
+          },
+        ]
+      );
+      return;
     } finally {
       setIsCheckingLocation(false);
+    }
+  };
+
+  const handleOrderError = (error: any) => {
+    // Handle Foreign Key Violation (Invalid Store)
+    if (error?.code === '23503' && error?.details?.includes('store_id')) {
+      Alert.alert(
+        'Invalid Store',
+        'The selected store no longer exists in the database. Please select a different store.',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              setSelectedStore(null);
+              setStoreModalVisible(true);
+            }
+          }
+        ]
+      );
+    } else {
+      Alert.alert(
+        'Order Failed',
+        error.message || 'Unable to create order. Please try again.',
+        [{ text: 'OK' }]
+      );
     }
   };
 

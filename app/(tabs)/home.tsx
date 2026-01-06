@@ -173,6 +173,32 @@ export default function HomeScreen() {
     removeFromCart(productId);
   };
 
+  const performOrderUpdate = async () => {
+    const orderItems = cart.map(item => ({
+      productName: item.product.name,
+      productCode: item.product.code,
+      price: item.product.price,
+      quantity: item.quantity,
+      lineTotal: item.product.price * item.quantity,
+    }));
+
+    // Update the existing order
+    updateOrder(editingOrderId!, {
+      storeName: selectedStore!.name,
+      storeAddress: selectedStore!.address,
+      items: orderItems,
+      totalAmount: getCartTotal(),
+    });
+
+    // Clear editing state and close modal
+    setEditingOrderId(null);
+    setCartModalVisible(false);
+    clearCart();
+    setSelectedStore(null);
+
+    Alert.alert('Success', 'Order updated successfully!');
+  };
+
   const handleConfirmEditOrder = async () => {
     if (!selectedStore || cart.length === 0) {
       Alert.alert('Error', 'Please ensure store is selected and cart has items.');
@@ -191,14 +217,24 @@ export default function HomeScreen() {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(
-          'Location Permission Required',
-          'Please enable location access to verify you are at the store location.',
+          'Location Unavailable',
+          'Location permission not granted. Do you want to update the order without location verification?',
           [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Open Settings', onPress: () => Location.requestForegroundPermissionsAsync() },
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+            {
+              text: 'Update Anyway',
+              onPress: async () => {
+                try {
+                  await performOrderUpdate();
+                } catch (error) {
+                  Alert.alert('Error', 'Failed to update order. Please try again.');
+                } finally {
+                  setIsCheckingLocation(false);
+                }
+              }
+            },
           ]
         );
-        setIsCheckingLocation(false);
         return;
       }
 
@@ -207,10 +243,23 @@ export default function HomeScreen() {
       if (!isLocationEnabled) {
         Alert.alert(
           'Location Services Disabled',
-          'Please enable location services in your device settings to continue.',
-          [{ text: 'OK' }]
+          'Location services are disabled. Do you want to update the order without location verification?',
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+            {
+              text: 'Update Anyway',
+              onPress: async () => {
+                try {
+                  await performOrderUpdate();
+                } catch (error) {
+                  Alert.alert('Error', 'Failed to update order. Please try again.');
+                } finally {
+                  setIsCheckingLocation(false);
+                }
+              }
+            },
+          ]
         );
-        setIsCheckingLocation(false);
         return;
       }
 
@@ -239,43 +288,50 @@ export default function HomeScreen() {
         const distance = formatDistance(distanceMeters);
         Alert.alert(
           'Location Mismatch',
-          `You are not at the store location. You are approximately ${distance} away from ${selectedStore.name}.\n\nPlease be within 100 meters of the store to update this order.`,
-          [{ text: 'OK' }]
+          `You are approximately ${distance} away from ${selectedStore.name}. Do you still want to update the order?`,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+            {
+              text: 'Update Anyway',
+              onPress: async () => {
+                try {
+                  await performOrderUpdate();
+                } catch (error) {
+                  Alert.alert('Error', 'Failed to update order. Please try again.');
+                } finally {
+                  setIsCheckingLocation(false);
+                }
+              }
+            },
+          ]
         );
-        setIsCheckingLocation(false);
         return;
       }
 
       // Location verified - proceed with order update
-      const orderItems = cart.map(item => ({
-        productName: item.product.name,
-        productCode: item.product.code,
-        price: item.product.price,
-        quantity: item.quantity,
-        lineTotal: item.product.price * item.quantity,
-      }));
-
-      // Update the existing order
-      updateOrder(editingOrderId, {
-        storeName: selectedStore.name,
-        storeAddress: selectedStore.address,
-        items: orderItems,
-        totalAmount: getCartTotal(),
-      });
-
-      // Clear editing state and close modal
-      setEditingOrderId(null);
-      setCartModalVisible(false);
-      clearCart();
-      setSelectedStore(null);
-
-      Alert.alert('Success', 'Order updated successfully!');
-    } catch (error) {
+      await performOrderUpdate();
+    } catch (error: any) {
+      // Show update anyway option for any location-related error
       Alert.alert(
         'Location Error',
-        'Unable to get your location. Please ensure location services are enabled and try again.',
-        [{ text: 'OK' }]
+        'Unable to verify your location. Do you want to update the order without location verification?',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => setIsCheckingLocation(false) },
+          {
+            text: 'Update Anyway',
+            onPress: async () => {
+              try {
+                await performOrderUpdate();
+              } catch (updateError) {
+                Alert.alert('Error', 'Failed to update order. Please try again.');
+              } finally {
+                setIsCheckingLocation(false);
+              }
+            }
+          },
+        ]
       );
+      return;
     } finally {
       setIsCheckingLocation(false);
     }
@@ -316,21 +372,6 @@ export default function HomeScreen() {
     );
   };
 
-  const renderStatCard = (
-    icon: string,
-    label: string,
-    value: string | number,
-    colors: [string, string],
-    iconBg: string
-  ) => (
-    <LinearGradient colors={colors} style={styles.statCard} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-      <View style={[styles.statIconContainer, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon as any} size={20} color="#fff" />
-      </View>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </LinearGradient>
-  );
 
   const renderOrderCard = ({ item }: { item: Order & { itemsCount: number } }) => {
     const config = statusConfig[item.status];
@@ -378,6 +419,14 @@ export default function HomeScreen() {
             <Text style={styles.detailText}>{item.time}</Text>
           </View>
         </View>
+
+        {/* Location verification warning */}
+        {!item.locationVerified && (
+          <View style={styles.locationWarning}>
+            <Ionicons name="warning" size={14} color="#ff9800" />
+            <Text style={styles.locationWarningText}>Not verified at store location</Text>
+          </View>
+        )}
 
         <View style={styles.orderFooter}>
           <Text style={styles.totalLabel}>Total Amount</Text>
@@ -461,20 +510,8 @@ export default function HomeScreen() {
         </View>
 
         {/* Stats Row */}
-        <View style={styles.statsContainer}>
-          {renderStatCard('document-text', 'Draft', stats.draft, ['#fff', '#fff'], '#ff9800')}
-          {renderStatCard('time', 'Pending', stats.pending, ['#fff', '#fff'], '#2196f3')}
-          {renderStatCard('checkmark-circle', 'Approved', stats.approved, ['#fff', '#fff'], '#4caf50')}
-        </View>
 
-        {/* Today's Total */}
-        <View style={styles.todayTotal}>
-          <View style={styles.todayTotalLeft}>
-            <Ionicons name="wallet-outline" size={20} color="rgba(255,255,255,0.9)" />
-            <Text style={styles.todayTotalLabel}>Today's Total Sales</Text>
-          </View>
-          <Text style={styles.todayTotalValue}>{formatCurrency(stats.total)}</Text>
-        </View>
+        {/* Stats Row and Today's Total Removed */}
       </LinearGradient>
 
       {/* Tabs */}
@@ -1077,6 +1114,21 @@ const styles = StyleSheet.create({
   detailText: {
     fontSize: 12,
     color: '#666',
+  },
+  locationWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff3e0',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 6,
+    marginTop: 10,
+    gap: 6,
+  },
+  locationWarningText: {
+    fontSize: 11,
+    color: '#e65100',
+    fontWeight: '500',
   },
   orderFooter: {
     flexDirection: 'row',

@@ -26,11 +26,14 @@ const { width } = Dimensions.get('window');
 const ExportScreen = () => {
   const insets = useSafeAreaInsets();
   const { salesmanId, salesmanName } = useAuth();
-  const { orders } = useOrders();
+  const { getUnexportedOrders, markOrdersAsExported } = useOrders();
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+
+  // Get only unexported orders
+  const unexportedOrders = getUnexportedOrders();
 
   const formatCurrency = (amount: number) => `Rs ${amount.toLocaleString()}`;
 
@@ -51,13 +54,13 @@ const ExportScreen = () => {
     });
   };
 
-  // Calculate summary stats from orders context
-  const totalOrders = orders.length;
-  const totalStores = new Set(orders.map(o => o.storeName)).size;
-  const totalItems = orders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
-  const grandTotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-  const approvedOrders = orders.filter(o => o.status === 'approved').length;
-  const pendingOrders = orders.filter(o => o.status === 'pending').length;
+  // Calculate summary stats from unexported orders only
+  const totalOrders = unexportedOrders.length;
+  const totalStores = new Set(unexportedOrders.map(o => o.storeName)).size;
+  const totalItems = unexportedOrders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
+  const grandTotal = unexportedOrders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const approvedOrders = unexportedOrders.filter(o => o.status === 'approved').length;
+  const pendingOrders = unexportedOrders.filter(o => o.status === 'pending').length;
 
   const generateCSV = () => {
     const headers = [
@@ -78,7 +81,7 @@ const ExportScreen = () => {
 
     const rows: string[] = [];
 
-    orders.forEach(order => {
+    unexportedOrders.forEach(order => {
       order.items.forEach((item, index) => {
         rows.push([
           salesmanId || 'N/A',
@@ -109,10 +112,10 @@ const ExportScreen = () => {
     sqlStatements.push(`-- Generated on: ${new Date().toISOString()}`);
     sqlStatements.push(`-- Salesman ID: ${salesmanId || 'N/A'}`);
     sqlStatements.push(`-- Salesman Name: ${salesmanName || 'User'}`);
-    sqlStatements.push(`-- Total Orders: ${orders.length}`);
+    sqlStatements.push(`-- Total Orders: ${unexportedOrders.length}`);
     sqlStatements.push('');
 
-    if (orders.length === 0) {
+    if (unexportedOrders.length === 0) {
       sqlStatements.push('-- No orders to export');
       return sqlStatements.join('\n');
     }
@@ -125,7 +128,7 @@ const ExportScreen = () => {
     sqlStatements.push('-- Columns: id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status');
     sqlStatements.push('');
 
-    orders.forEach(order => {
+    unexportedOrders.forEach(order => {
       const orderDate = order.date.replace(/\s/g, ' ');
       const orderTime = order.time;
       const status = order.status;
@@ -157,7 +160,7 @@ const ExportScreen = () => {
     let itemId = 1;
     let totalItems = 0;
 
-    orders.forEach(order => {
+    unexportedOrders.forEach(order => {
       if (order.items && order.items.length > 0) {
         order.items.forEach(item => {
           sqlStatements.push(
@@ -204,8 +207,8 @@ const ExportScreen = () => {
   };
 
   const handleExport = async () => {
-    if (orders.length === 0) {
-      Alert.alert('No Orders', 'There are no orders to export.');
+    if (unexportedOrders.length === 0) {
+      Alert.alert('No Orders', 'There are no new orders to export. All orders have already been exported.');
       return;
     }
 
@@ -230,6 +233,10 @@ const ExportScreen = () => {
           link.click();
           window.document.body.removeChild(link);
           URL.revokeObjectURL(url);
+
+          // Mark orders as exported
+          const orderIds = unexportedOrders.map(o => o.id);
+          await markOrdersAsExported(orderIds);
 
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
@@ -267,10 +274,18 @@ const ExportScreen = () => {
             UTI: 'public.comma-separated-values-text',
           });
 
+          // Mark orders as exported
+          const orderIds = unexportedOrders.map(o => o.id);
+          await markOrdersAsExported(orderIds);
+
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
         } else {
           // On platforms without sharing, show success message with file path
+          // Mark orders as exported
+          const orderIds = unexportedOrders.map(o => o.id);
+          await markOrdersAsExported(orderIds);
+
           Alert.alert(
             'Export Ready',
             `File saved:\n\n${fileName}\n\nLocation: ${docDir}\n\nYou can find it in your device's file system.`
@@ -279,7 +294,10 @@ const ExportScreen = () => {
           setTimeout(() => setExportSuccess(false), 3000);
         }
       } catch (shareError) {
-        // Sharing failed but file was written
+        // Sharing failed but file was written - still mark as exported
+        const orderIds = unexportedOrders.map(o => o.id);
+        await markOrdersAsExported(orderIds);
+
         Alert.alert(
           'Export Complete',
           `File saved successfully!\n\n${fileName}\n\nLocation: ${docDir}\n\nThe file is saved in your device's file system.`
@@ -446,22 +464,22 @@ const ExportScreen = () => {
 
       {/* Section Header */}
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Orders Summary</Text>
-        <Text style={styles.sectionSubtitle}>{totalOrders} orders placed today</Text>
+        <Text style={styles.sectionTitle}>Orders to Export</Text>
+        <Text style={styles.sectionSubtitle}>{totalOrders} new orders ready for export</Text>
       </View>
 
       {/* Orders List */}
       <FlatList
-        data={orders}
+        data={unexportedOrders}
         renderItem={renderOrderCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.ordersList}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="document-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyTitle}>No Orders Today</Text>
-            <Text style={styles.emptySubtitle}>You haven't placed any orders yet</Text>
+            <Ionicons name="checkmark-circle-outline" size={64} color="#4caf50" />
+            <Text style={styles.emptyTitle}>All Caught Up!</Text>
+            <Text style={styles.emptySubtitle}>All orders have been exported</Text>
           </View>
         }
       />
@@ -478,11 +496,11 @@ const ExportScreen = () => {
         <TouchableOpacity
           style={styles.exportBtn}
           onPress={handleExport}
-          disabled={isExporting || orders.length === 0}
+          disabled={isExporting || unexportedOrders.length === 0}
           activeOpacity={0.8}
         >
           <LinearGradient
-            colors={orders.length === 0 ? ['#bdbdbd', '#9e9e9e'] : ['#4caf50', '#2e7d32']}
+            colors={unexportedOrders.length === 0 ? ['#bdbdbd', '#9e9e9e'] : ['#4caf50', '#2e7d32']}
             style={styles.exportBtnGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}

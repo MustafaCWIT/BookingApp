@@ -68,6 +68,7 @@ export interface Database {
                     longitude: number;
                     is_default: boolean;
                     registered_by: string | null;
+                    distribution_id: string;
                     created_at: string;
                     updated_at: string;
                 };
@@ -80,6 +81,7 @@ export interface Database {
                     longitude: number;
                     is_default?: boolean;
                     registered_by?: string | null;
+                    distribution_id: string;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -92,6 +94,7 @@ export interface Database {
                     longitude?: number;
                     is_default?: boolean;
                     registered_by?: string | null;
+                    distribution_id?: string;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -106,8 +109,35 @@ export interface Database {
                     stock: number;
                     image_url: string | null;
                     is_active: boolean;
+                    distribution_id: string;
                     created_at: string;
                     updated_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    product_code: string;
+                    name: string;
+                    category: string;
+                    price: number;
+                    stock?: number;
+                    image_url?: string | null;
+                    is_active?: boolean;
+                    distribution_id: string;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    product_code?: string;
+                    name?: string;
+                    category?: string;
+                    price?: number;
+                    stock?: number;
+                    image_url?: string | null;
+                    is_active?: boolean;
+                    distribution_id?: string;
+                    created_at?: string;
+                    updated_at?: string;
                 };
             };
             orders: {
@@ -178,6 +208,75 @@ export interface Database {
                     created_at?: string;
                 };
             };
+            distributions: {
+                Row: {
+                    id: string;
+                    name: string;
+                    code: string;
+                    description: string | null;
+                    is_active: boolean;
+                    created_at: string;
+                    updated_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    name: string;
+                    code: string;
+                    description?: string | null;
+                    is_active?: boolean;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    name?: string;
+                    code?: string;
+                    description?: string | null;
+                    is_active?: boolean;
+                    created_at?: string;
+                    updated_at?: string;
+                };
+            };
+            user_distributions: {
+                Row: {
+                    id: string;
+                    user_id: string;
+                    distribution_id: string;
+                    is_default: boolean;
+                    created_at: string;
+                };
+                Insert: {
+                    id?: string;
+                    user_id: string;
+                    distribution_id: string;
+                    is_default?: boolean;
+                    created_at?: string;
+                };
+                Update: {
+                    id?: string;
+                    user_id?: string;
+                    distribution_id?: string;
+                    is_default?: boolean;
+                    created_at?: string;
+                };
+            };
         };
     };
+}
+
+// Distribution interfaces
+export interface Distribution {
+    id: string;
+    name: string;
+    code: string;
+    description?: string;
+    isActive: boolean;
+}
+
+export interface UserDistribution {
+    id: string;
+    userId: string;
+    distributionId: string;
+    isDefault: boolean;
+    distribution?: Distribution;
 }

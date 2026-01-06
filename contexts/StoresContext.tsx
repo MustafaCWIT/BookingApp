@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
+import { useDistributions } from './DistributionsContext';
 
 export interface Store {
     id: string;
@@ -12,6 +13,7 @@ export interface Store {
     longitude: number;
     registered_by?: string;
     imageUrl?: string;
+    distributionId?: string;
 }
 
 interface StoresContextType {
@@ -29,17 +31,27 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     const [stores, setStores] = useState<Store[]>([]);
     const [loading, setLoading] = useState(true);
     const { userId } = useAuth();
+    const { selectedDistribution } = useDistributions();
 
     // Fetch stores from Supabase
     const fetchStores = async () => {
         try {
             setLoading(true);
-            const { data, error } = await supabase
+
+            // Build query
+            let query = supabase
                 .from('stores')
-                .select('*')
-                .order('name');
+                .select('*');
+
+            // Filter by distribution if one is selected
+            if (selectedDistribution) {
+                query = query.eq('distribution_id', selectedDistribution.id);
+            }
+
+            const { data, error } = await query.order('name');
 
             if (error) {
+                console.error('Error fetching stores:', error);
                 return;
             }
 
@@ -54,24 +66,28 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     longitude: Number(store.longitude),
                     registered_by: store.registered_by,
                     imageUrl: store.image_url,
+                    distributionId: store.distribution_id,
                 }));
                 setStores(mappedStores);
             }
         } catch (error) {
-            // Silent catch
+            console.error('Error in fetchStores:', error);
         } finally {
             setLoading(false);
         }
     };
 
-    // Fetch stores on mount
+    // Fetch stores when distribution changes
     useEffect(() => {
-        fetchStores();
-    }, []);
+        if (selectedDistribution) {
+            fetchStores();
+        }
+    }, [selectedDistribution]);
 
     // Add new store to Supabase
     const addStore = async (store: Omit<Store, 'id'>) => {
-        if (!userId) {
+        if (!userId || !selectedDistribution) {
+            console.error('User ID or selected distribution is missing');
             return;
         }
 
@@ -89,6 +105,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                         is_default: false,
                         registered_by: userId,
                         image_url: store.imageUrl,
+                        distribution_id: selectedDistribution.id,
                     },
                 ])
                 .select()
@@ -109,6 +126,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     longitude: Number(data.longitude),
                     registered_by: data.registered_by,
                     imageUrl: data.image_url,
+                    distributionId: data.distribution_id,
                 };
                 setStores((prevStores) => [...prevStores, newStore]);
 

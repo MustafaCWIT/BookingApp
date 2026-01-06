@@ -4,19 +4,22 @@ import { OrdersProvider } from "../contexts/OrdersContext";
 import { CartProvider } from "../contexts/CartContext";
 import { StoresProvider } from "../contexts/StoresContext";
 import { ProductsProvider } from "../contexts/ProductsContext";
+import { DistributionsProvider } from "../contexts/DistributionsContext";
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StoresProvider>
-        <ProductsProvider>
-          <OrdersProvider>
-            <CartProvider>
-              <Stack screenOptions={{ headerShown: false }} />
-            </CartProvider>
-          </OrdersProvider>
-        </ProductsProvider>
-      </StoresProvider>
+      <DistributionsProvider>
+        <StoresProvider>
+          <ProductsProvider>
+            <OrdersProvider>
+              <CartProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+              </CartProvider>
+            </OrdersProvider>
+          </ProductsProvider>
+        </StoresProvider>
+      </DistributionsProvider>
     </AuthProvider>
   );
 }

@@ -28,6 +28,7 @@ import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/l
 import { useStores, Store } from '../../contexts/StoresContext';
 import { useProducts } from '../../contexts/ProductsContext';
 import { StoreImage } from '../../components/StoreImage';
+import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
 
 const { width } = Dimensions.get('window');
 
@@ -59,6 +60,7 @@ export default function HomeScreen() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [isCheckingLocation, setIsCheckingLocation] = useState(false);
+  const [distributionModalVisible, setDistributionModalVisible] = useState(false);
 
   // Hide bottom tab bar when modals are open
   useEffect(() => {
@@ -538,6 +540,9 @@ export default function HomeScreen() {
 
         {/* Stats Row */}
 
+        {/* Distribution Badge */}
+        <DistributionBadge onPress={() => setDistributionModalVisible(true)} />
+
         {/* Stats Row and Today's Total Removed */}
       </LinearGradient>
 
@@ -844,6 +849,12 @@ export default function HomeScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Distribution Selector Modal */}
+      <DistributionSelector
+        visible={distributionModalVisible}
+        onClose={() => setDistributionModalVisible(false)}
+      />
     </KeyboardAvoidingView>
   );
 };

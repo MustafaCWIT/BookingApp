@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
+import { useDistributions } from './DistributionsContext';
 
 export interface Product {
     id: string;
@@ -9,6 +10,7 @@ export interface Product {
     image: string;
     category: string;
     stock: number;
+    distributionId?: string;
 }
 
 interface ProductsContextType {
@@ -22,19 +24,28 @@ const ProductsContext = createContext<ProductsContextType | undefined>(undefined
 export const ProductsProvider = ({ children }: { children: ReactNode }) => {
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
+    const { selectedDistribution } = useDistributions();
 
     // Fetch products from Supabase
     const fetchProducts = async () => {
         try {
             setLoading(true);
-            const { data, error } = await supabase
+
+            // Build query
+            let query = supabase
                 .from('products')
                 .select('*')
-                .eq('is_active', true)
-                .order('name');
+                .eq('is_active', true);
+
+            // Filter by distribution if one is selected
+            if (selectedDistribution) {
+                query = query.eq('distribution_id', selectedDistribution.id);
+            }
+
+            const { data, error } = await query.order('name');
 
             if (error) {
-
+                console.error('Error fetching products:', error);
                 return;
             }
 
@@ -47,20 +58,23 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
                     image: product.image_url || 'https://via.placeholder.com/100',
                     category: product.category,
                     stock: product.stock,
+                    distributionId: product.distribution_id,
                 }));
                 setProducts(mappedProducts);
             }
         } catch (error) {
-
+            console.error('Error in fetchProducts:', error);
         } finally {
             setLoading(false);
         }
     };
 
-    // Fetch products on mount
+    // Fetch products when distribution changes
     useEffect(() => {
-        fetchProducts();
-    }, []);
+        if (selectedDistribution) {
+            fetchProducts();
+        }
+    }, [selectedDistribution]);
 
     const refreshProducts = async () => {
         await fetchProducts();

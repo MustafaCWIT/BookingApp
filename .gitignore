@@ -14,6 +14,7 @@ database/*
 ./supabase_schema.sql
 docs/*
 .sql
+distributions_migration.sql
 
 # Native
 .kotlin/

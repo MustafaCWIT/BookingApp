@@ -161,12 +161,12 @@ const SignupScreen = () => {
             <Text style={styles.instructionText}>Create your account to begin</Text> */}
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Salesman ID *</Text>
+              <Text style={styles.label}>Booker ID *</Text>
               <View style={[styles.inputWrapper, errors.salesmanId && styles.inputError]}>
                 <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
-                  placeholder="Enter your Salesman ID"
+                  placeholder="Enter your Booker ID"
                   placeholderTextColor="#999"
                   value={salesmanId}
                   onChangeText={(text) => {

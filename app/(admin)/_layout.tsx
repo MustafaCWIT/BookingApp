@@ -60,6 +60,15 @@ export default function AdminLayout() {
             ),
           }}
         />
+        <Tabs.Screen
+          name="products"
+          options={{
+            title: "Products",
+            tabBarIcon: ({ color, size }) => (
+              <Ionicons name="cube" size={size} color={color} />
+            ),
+          }}
+        />
       </Tabs>
     </AdminProvider>
   );

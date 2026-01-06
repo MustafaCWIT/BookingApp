@@ -183,7 +183,7 @@ export default function AdminDashboard() {
           {statCards.map((stat, index) => (
             <View key={index} style={styles.statCard}>
               <View style={[styles.statIconContainer, { backgroundColor: stat.bg }]}>
-                <Ionicons name={stat.icon as any} size={22} color={stat.color} />
+                <Ionicons name={stat.icon as any} size={18} color={stat.color} />
               </View>
               <Text style={styles.statValue}>{stat.value}</Text>
               <Text style={styles.statLabel}>{stat.label}</Text>
@@ -220,7 +220,12 @@ export default function AdminDashboard() {
 
         {/* Pending Orders Section */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Pending Approvals</Text>
+          <View style={styles.sectionTitleRow}>
+            <View style={styles.sectionIconContainer}>
+              <Ionicons name="time" size={14} color="#ff9800" />
+            </View>
+            <Text style={styles.sectionTitle}>Pending Approvals</Text>
+          </View>
           {pendingOrders.length > 0 && (
             <TouchableOpacity onPress={() => router.push('/(admin)/orders')}>
               <Text style={styles.seeAllText}>See All</Text>
@@ -230,9 +235,10 @@ export default function AdminDashboard() {
 
         {pendingOrders.length === 0 ? (
           <View style={styles.emptyState}>
-            <Ionicons name="checkmark-circle" size={48} color="#4caf50" />
-            <Text style={styles.emptyText}>All caught up!</Text>
-            <Text style={styles.emptySubtext}>No pending orders to approve</Text>
+            <View style={styles.emptyIconContainer}>
+              <Ionicons name="clipboard-outline" size={32} color="#ccc" />
+            </View>
+            <Text style={styles.emptySubtext}>No pending approvals</Text>
           </View>
         ) : (
           <FlatList
@@ -323,64 +329,64 @@ const styles = StyleSheet.create({
   statCard: {
     width: '48%',
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   statIconContainer: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   statValue: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 16,
+    fontWeight: '700',
     color: '#1a1a2e',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   statLabel: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#666',
     textAlign: 'center',
   },
   quickStatsRow: {
     flexDirection: 'row',
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 20,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   quickStat: {
     flex: 1,
     alignItems: 'center',
   },
   quickStatDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginBottom: 6,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginBottom: 4,
   },
   quickStatLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: '#666',
     marginBottom: 2,
   },
   quickStatValue: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: '#1a1a2e',
   },
@@ -393,60 +399,73 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionIconContainer: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    backgroundColor: '#fff3e0',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     color: '#1a1a2e',
   },
   seeAllText: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#d32f2f',
     fontWeight: '600',
   },
   pendingList: {
-    gap: 12,
+    gap: 10,
   },
   pendingCard: {
     backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 12,
+    padding: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
   },
   pendingHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   pendingInfo: {
     flex: 1,
   },
   pendingStore: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: '#1a1a2e',
     marginBottom: 2,
   },
   pendingSalesman: {
-    fontSize: 13,
+    fontSize: 11,
     color: '#666',
   },
   pendingAmount: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: '#d32f2f',
   },
   pendingDetails: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-    gap: 16,
+    marginBottom: 10,
+    gap: 12,
   },
   pendingDetailItem: {
     flexDirection: 'row',
@@ -454,13 +473,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   pendingDetailText: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#666',
   },
   locationWarningSmall: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: '#fff3e0',
     justifyContent: 'center',
     alignItems: 'center',
@@ -468,12 +487,12 @@ const styles = StyleSheet.create({
   pendingActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: 10,
+    gap: 8,
   },
   actionBtnSmall: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -486,18 +505,21 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 40,
+    paddingVertical: 30,
     backgroundColor: '#fff',
-    borderRadius: 16,
+    borderRadius: 12,
   },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1a1a2e',
-    marginTop: 12,
+  emptyIconContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#f5f7fa',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
   },
   emptySubtext: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#666',
     marginTop: 4,
   },

@@ -59,6 +59,17 @@ export interface AdminStore {
   createdAt: string;
 }
 
+export interface AdminProduct {
+  id: string;
+  name: string;
+  code: string;
+  price: number;
+  category: string;
+  stock: number;
+  distributionId: string | null;
+  imageUrl: string | null;
+}
+
 export interface AdminStats {
   totalSalesmen: number;
   activeSalesmen: number;
@@ -134,6 +145,7 @@ interface AdminContextType {
   salesmen: AdminSalesman[];
   orders: AdminOrder[];
   stores: AdminStore[];
+  products: AdminProduct[];
   distributions: AdminDistribution[];
   stats: AdminStats;
   loading: boolean;
@@ -157,6 +169,8 @@ interface AdminContextType {
   removeUserFromDistribution: (id: string) => Promise<void>;
   assignStoreToDistribution: (storeId: string, distributionId: string) => Promise<void>;
   removeStoreFromDistribution: (storeId: string) => Promise<void>;
+  assignProductToDistribution: (productId: string, distributionId: string) => Promise<void>;
+  removeProductFromDistribution: (productId: string) => Promise<void>;
 }
 
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
@@ -166,6 +180,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   const [salesmen, setSalesmen] = useState<AdminSalesman[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [stores, setStores] = useState<AdminStore[]>([]);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
   const [distributions, setDistributions] = useState<AdminDistribution[]>([]);
   const [stats, setStats] = useState<AdminStats>({
     totalSalesmen: 0,
@@ -201,6 +216,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         fetchSalesmen(),
         fetchOrders(),
         fetchStores(),
+        fetchProducts(),
         fetchDistributions(),
       ]);
 
@@ -439,6 +455,33 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       console.log(` [AdminContext] Fetched ${mappedStores.length} stores`);
     } catch (error) {
       console.error(' [AdminContext] Error fetching stores:', error);
+    }
+  };
+
+  const fetchProducts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .order('name');
+
+      if (error) throw error;
+
+      if (data) {
+        const mappedProducts: AdminProduct[] = data.map((product) => ({
+          id: product.id,
+          name: product.name,
+          code: product.product_code,
+          price: Number(product.price),
+          category: product.category,
+          stock: product.stock,
+          distributionId: product.distribution_id,
+          imageUrl: product.image_url,
+        }));
+        setProducts(mappedProducts);
+      }
+    } catch (error) {
+      console.error('Error fetching products:', error);
     }
   };
 
@@ -1096,16 +1139,58 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { error } = await supabase
         .from('stores')
-        .delete()
+        .update({ distribution_id: null })
         .eq('id', storeId);
 
       if (error) throw error;
 
-      setStores(prev => prev.filter(s => s.id !== storeId));
+      setStores(prev => prev.map(s =>
+        s.id === storeId ? { ...s, distributionId: '' } : s
+      ));
 
       fetchDistributions();
     } catch (error) {
       console.error('Error removing store from distribution:', error);
+      throw error;
+    }
+  };
+
+  const assignProductToDistribution = async (productId: string, distributionId: string) => {
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ distribution_id: distributionId })
+        .eq('id', productId);
+
+      if (error) throw error;
+
+      setProducts(prev => prev.map(p =>
+        p.id === productId ? { ...p, distributionId } : p
+      ));
+
+      fetchDistributions();
+    } catch (error) {
+      console.error('Error assigning product to distribution:', error);
+      throw error;
+    }
+  };
+
+  const removeProductFromDistribution = async (productId: string) => {
+    try {
+      const { error } = await supabase
+        .from('products')
+        .update({ distribution_id: null })
+        .eq('id', productId);
+
+      if (error) throw error;
+
+      setProducts(prev => prev.map(p =>
+        p.id === productId ? { ...p, distributionId: null } : p
+      ));
+
+      fetchDistributions();
+    } catch (error) {
+      console.error('Error removing product from distribution:', error);
       throw error;
     }
   };
@@ -1116,6 +1201,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         salesmen,
         orders,
         stores,
+        products,
         distributions,
         stats,
         loading,
@@ -1139,6 +1225,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         removeUserFromDistribution,
         assignStoreToDistribution,
         removeStoreFromDistribution,
+        assignProductToDistribution,
+        removeProductFromDistribution,
       }}
     >
       {children}

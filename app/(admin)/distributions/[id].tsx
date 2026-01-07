@@ -26,13 +26,16 @@ export default function DistributionDetailsScreen() {
         getDistributionUsers,
         salesmen,
         stores,
+        products,
         assignUserToDistribution,
         removeUserFromDistribution,
         assignStoreToDistribution,
-        removeStoreFromDistribution: removeStore
+        removeStoreFromDistribution: removeStore,
+        assignProductToDistribution,
+        removeProductFromDistribution
     } = useAdmin();
 
-    const [activeTab, setActiveTab] = useState<'users' | 'stores'>('users');
+    const [activeTab, setActiveTab] = useState<'users' | 'stores' | 'products'>('users');
     const [distribution, setDistribution] = useState<any>(null);
     const [users, setUsers] = useState<DistributionUser[]>([]);
     const [loading, setLoading] = useState(true);
@@ -43,6 +46,7 @@ export default function DistributionDetailsScreen() {
     const [assignedSearchQuery, setAssignedSearchQuery] = useState(''); // Search in list
     const [addingUserId, setAddingUserId] = useState<string | null>(null);
     const [addingStoreId, setAddingStoreId] = useState<string | null>(null);
+    const [addingProductId, setAddingProductId] = useState<string | null>(null);
 
     useEffect(() => {
         if (id && distributions.length > 0) {
@@ -141,6 +145,42 @@ export default function DistributionDetailsScreen() {
         );
     };
 
+    const handleAssignProduct = async (productId: string) => {
+        if (!id) return;
+        setAddingProductId(productId);
+        try {
+            await assignProductToDistribution(productId, id as string);
+            Alert.alert('Success', 'Product assigned successfully');
+            setModalVisible(false);
+            setSearchQuery('');
+        } catch (error: any) {
+            Alert.alert('Error', error.message || 'Failed to assign product');
+        } finally {
+            setAddingProductId(null);
+        }
+    };
+
+    const handleRemoveProduct = (product: any) => {
+        Alert.alert(
+            'Remove Product',
+            `Are you sure you want to remove ${product.name} from this distribution?`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Remove',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await removeProductFromDistribution(product.id);
+                        } catch (error) {
+                            Alert.alert('Error', 'Failed to remove product');
+                        }
+                    }
+                }
+            ]
+        );
+    };
+
 
     const filteredSalesmen = salesmen.filter(s => {
         const isAssigned = users.some(u => u.userId === s.id);
@@ -163,6 +203,16 @@ export default function DistributionDetailsScreen() {
         );
     });
 
+    const filteredAvailableProducts = products.filter(p => {
+        if (p.distributionId === id) return false;
+        if (!searchQuery.trim()) return true;
+        const query = searchQuery.trim().toLowerCase();
+        return (
+            p.name.toLowerCase().includes(query) ||
+            p.code.toLowerCase().includes(query)
+        );
+    });
+
     const filteredAssignedUsers = users.filter(user => {
         if (!assignedSearchQuery.trim()) return true;
         const query = assignedSearchQuery.trim().toLowerCase();
@@ -179,6 +229,16 @@ export default function DistributionDetailsScreen() {
         return (
             store.name.toLowerCase().includes(query) ||
             store.address.toLowerCase().includes(query)
+        );
+    });
+
+    const assignedProducts = products.filter(p => p.distributionId === id);
+    const filteredAssignedProducts = assignedProducts.filter(product => {
+        if (!assignedSearchQuery.trim()) return true;
+        const query = assignedSearchQuery.trim().toLowerCase();
+        return (
+            product.name.toLowerCase().includes(query) ||
+            product.code.toLowerCase().includes(query)
         );
     });
 
@@ -241,6 +301,29 @@ export default function DistributionDetailsScreen() {
         </View>
     );
 
+    const renderProductItem = ({ item }: { item: any }) => (
+        <View style={styles.userCard}>
+            <View style={styles.userInfo}>
+                <View style={[styles.avatar, { backgroundColor: '#e8f5e9' }]}>
+                    <Text style={[styles.avatarText, { color: '#2e7d32' }]}>{item.name.charAt(0)}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
+                    <Text style={styles.userEmail} numberOfLines={1}>{item.code} • {item.category}</Text>
+                </View>
+            </View>
+
+            <View style={styles.userActions}>
+                <TouchableOpacity
+                    style={[styles.iconBtn, styles.removeBtn]}
+                    onPress={() => handleRemoveProduct(item)}
+                >
+                    <Ionicons name="trash-outline" size={20} color="#f44336" />
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
@@ -261,7 +344,11 @@ export default function DistributionDetailsScreen() {
                             setModalVisible(true);
                         }}
                     >
-                        <Ionicons name={activeTab === 'users' ? "person-add" : "add-circle"} size={22} color="#fff" />
+                        <Ionicons
+                            name={activeTab === 'users' ? "person-add" : activeTab === 'stores' ? "add-circle" : "cube"}
+                            size={22}
+                            color="#fff"
+                        />
                     </TouchableOpacity>
                 </View>
 
@@ -274,7 +361,7 @@ export default function DistributionDetailsScreen() {
                             setAssignedSearchQuery('');
                         }}
                     >
-                        <Ionicons name="people" size={18} color={activeTab === 'users' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+                        <Ionicons name="people" size={18} color={activeTab === 'users' ? '#d32f2f' : 'rgba(255,255,255,0.6)'} />
                         <Text style={[styles.tabText, activeTab === 'users' && styles.activeTabText]}>Users</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
@@ -284,8 +371,18 @@ export default function DistributionDetailsScreen() {
                             setAssignedSearchQuery('');
                         }}
                     >
-                        <Ionicons name="storefront" size={18} color={activeTab === 'stores' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+                        <Ionicons name="storefront" size={18} color={activeTab === 'stores' ? '#d32f2f' : 'rgba(255,255,255,0.6)'} />
                         <Text style={[styles.tabText, activeTab === 'stores' && styles.activeTabText]}>Stores</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.tab, activeTab === 'products' && styles.activeTab]}
+                        onPress={() => {
+                            setActiveTab('products');
+                            setAssignedSearchQuery('');
+                        }}
+                    >
+                        <Ionicons name="cube" size={18} color={activeTab === 'products' ? '#d32f2f' : 'rgba(255,255,255,0.6)'} />
+                        <Text style={[styles.tabText, activeTab === 'products' && styles.activeTabText]}>Products</Text>
                     </TouchableOpacity>
                 </View>
             </LinearGradient>
@@ -296,7 +393,11 @@ export default function DistributionDetailsScreen() {
                     <Ionicons name="search" size={18} color="#999" />
                     <TextInput
                         style={styles.assignedSearchInput}
-                        placeholder={activeTab === 'users' ? "Search assigned users..." : "Search assigned stores..."}
+                        placeholder={
+                            activeTab === 'users' ? "Search assigned users..." :
+                                activeTab === 'stores' ? "Search assigned stores..." :
+                                    "Search assigned products..."
+                        }
                         placeholderTextColor="#999"
                         value={assignedSearchQuery}
                         onChangeText={setAssignedSearchQuery}
@@ -316,8 +417,16 @@ export default function DistributionDetailsScreen() {
                 </View>
             ) : (
                 <FlatList
-                    data={(activeTab === 'users' ? filteredAssignedUsers : filteredAssignedStores) as any[]}
-                    renderItem={activeTab === 'users' ? (renderUserItem as any) : (renderStoreItem as any)}
+                    data={
+                        (activeTab === 'users' ? filteredAssignedUsers :
+                            activeTab === 'stores' ? filteredAssignedStores :
+                                filteredAssignedProducts) as any[]
+                    }
+                    renderItem={
+                        activeTab === 'users' ? (renderUserItem as any) :
+                            activeTab === 'stores' ? (renderStoreItem as any) :
+                                (renderProductItem as any)
+                    }
                     keyExtractor={item => item.id}
                     contentContainerStyle={styles.listContent}
                     refreshing={refreshing}
@@ -330,14 +439,20 @@ export default function DistributionDetailsScreen() {
                             <Text style={styles.sectionTitle}>
                                 {activeTab === 'users'
                                     ? `Assigned Users (${filteredAssignedUsers.length})`
-                                    : `Assigned Stores (${filteredAssignedStores.length})`}
+                                    : activeTab === 'stores'
+                                        ? `Assigned Stores (${filteredAssignedStores.length})`
+                                        : `Assigned Products (${filteredAssignedProducts.length})`}
                             </Text>
                         </View>
                     }
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
                             <Ionicons
-                                name={activeTab === 'users' ? "people-outline" : "storefront-outline"}
+                                name={
+                                    activeTab === 'users' ? "people-outline" :
+                                        activeTab === 'stores' ? "storefront-outline" :
+                                            "cube-outline"
+                                }
                                 size={64}
                                 color="#ccc"
                             />
@@ -348,7 +463,7 @@ export default function DistributionDetailsScreen() {
                                     onPress={() => setModalVisible(true)}
                                 >
                                     <Text style={styles.addFirstBtnText}>
-                                        {activeTab === 'users' ? 'Assign Users' : 'Assign Stores'}
+                                        {activeTab === 'users' ? 'Assign Users' : activeTab === 'stores' ? 'Assign Stores' : 'Assign Products'}
                                     </Text>
                                 </TouchableOpacity>
                             )}
@@ -368,7 +483,7 @@ export default function DistributionDetailsScreen() {
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
                             <Text style={styles.modalTitle}>
-                                {activeTab === 'users' ? 'Assign User' : 'Assign Store'}
+                                {activeTab === 'users' ? 'Assign User' : activeTab === 'stores' ? 'Assign Store' : 'Assign Product'}
                             </Text>
                             <TouchableOpacity onPress={() => setModalVisible(false)}>
                                 <Ionicons name="close" size={24} color="#666" />
@@ -379,30 +494,46 @@ export default function DistributionDetailsScreen() {
                             <Ionicons name="search" size={20} color="#999" />
                             <TextInput
                                 style={styles.searchInput}
-                                placeholder={activeTab === 'users' ? "Search salesmen..." : "Search stores..."}
+                                placeholder={
+                                    activeTab === 'users' ? "Search salesmen..." :
+                                        activeTab === 'stores' ? "Search stores..." :
+                                            "Search products..."
+                                }
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
                             />
                         </View>
 
                         <FlatList
-                            data={activeTab === 'users' ? (filteredSalesmen as any) : (filteredAvailableStores as any)}
+                            data={
+                                activeTab === 'users' ? (filteredSalesmen as any) :
+                                    activeTab === 'stores' ? (filteredAvailableStores as any) :
+                                        (filteredAvailableProducts as any)
+                            }
                             keyExtractor={item => item.id}
                             contentContainerStyle={styles.modalList}
                             renderItem={({ item }: { item: any }) => (
                                 <TouchableOpacity
                                     style={styles.salesmanItem}
-                                    onPress={() => activeTab === 'users' ? handleAssignUser(item.id) : handleAssignStore(item.id)}
-                                    disabled={activeTab === 'users' ? (addingUserId === item.id) : (addingStoreId === item.id)}
+                                    onPress={() => {
+                                        if (activeTab === 'users') handleAssignUser(item.id);
+                                        else if (activeTab === 'stores') handleAssignStore(item.id);
+                                        else handleAssignProduct(item.id);
+                                    }}
+                                    disabled={
+                                        activeTab === 'users' ? (addingUserId === item.id) :
+                                            activeTab === 'stores' ? (addingStoreId === item.id) :
+                                                (addingProductId === item.id)
+                                    }
                                 >
                                     <View style={styles.salesmanInfo}>
                                         <View style={[
                                             styles.avatarSmall,
-                                            { backgroundColor: activeTab === 'users' ? '#eeeeee' : '#f3e5f5' }
+                                            { backgroundColor: activeTab === 'users' ? '#eeeeee' : activeTab === 'stores' ? '#f3e5f5' : '#e8f5e9' }
                                         ]}>
                                             <Text style={[
                                                 styles.avatarTextSmall,
-                                                { color: activeTab === 'users' ? '#666' : '#7b1fa2' }
+                                                { color: activeTab === 'users' ? '#666' : activeTab === 'stores' ? '#7b1fa2' : '#2e7d32' }
                                             ]}>
                                                 {(activeTab === 'users' ? item.salesmanName : item.name).charAt(0)}
                                             </Text>
@@ -412,11 +543,11 @@ export default function DistributionDetailsScreen() {
                                                 {activeTab === 'users' ? item.salesmanName : item.name}
                                             </Text>
                                             <Text style={styles.salesmanId} numberOfLines={1}>
-                                                {activeTab === 'users' ? `ID: ${item.salesmanId}` : item.address}
+                                                {activeTab === 'users' ? `ID: ${item.salesmanId}` : activeTab === 'stores' ? item.address : `${item.code} • ${item.category}`}
                                             </Text>
                                         </View>
                                     </View>
-                                    {(activeTab === 'users' ? addingUserId === item.id : addingStoreId === item.id) ? (
+                                    {(activeTab === 'users' ? addingUserId === item.id : activeTab === 'stores' ? addingStoreId === item.id : addingProductId === item.id) ? (
                                         <ActivityIndicator size="small" color="#d32f2f" />
                                     ) : (
                                         <Ionicons name="add-circle-outline" size={24} color="#d32f2f" />
@@ -432,7 +563,7 @@ export default function DistributionDetailsScreen() {
                     </View>
                 </View>
             </Modal>
-        </View>
+        </View >
     );
 }
 

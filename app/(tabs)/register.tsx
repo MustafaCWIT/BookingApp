@@ -23,17 +23,43 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { useStores } from '../../contexts/StoresContext';
+import { useStores, Store } from '../../contexts/StoresContext';
 import { StoreImage } from '../../components/StoreImage';
+import { useDistributions } from '../../contexts/DistributionsContext';
+import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
+import { Distribution } from '../../lib/supabase';
+import { useRef } from 'react';
 
 const RegisterScreen = () => {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const [showRegisterForm, setShowRegisterForm] = useState(false);
-    const { addStore, deleteStore, getRegisteredStores, refreshStores } = useStores();
+    const { addStore, updateStore, deleteStore, getRegisteredStores, refreshStores } = useStores();
+    const [editingStore, setEditingStore] = useState<Store | null>(null);
+    const [distributionModalVisible, setDistributionModalVisible] = useState(false);
     const registeredStores = getRegisteredStores();
 
     // ... existing code ...
+
+    const handleEdit = (store: Store) => {
+        setEditingStore(store);
+        setStoreName(store.name);
+        setCustomerName(store.customerName || '');
+        setPhoneNumber(store.phone);
+        setCapturedAddress(store.address);
+        setLatitude(store.latitude);
+        setLongitude(store.longitude);
+        setStoreImage(store.imageUrl || null);
+        setSelectedDistId(store.distributionId || null);
+
+        // Reset errors
+        setStoreNameError('');
+        setCustomerNameError('');
+        setPhoneError('');
+        setDistError('');
+
+        setShowRegisterForm(true);
+    };
 
     const handleDelete = (storeId: string, storeName: string) => {
         Alert.alert(
@@ -77,7 +103,39 @@ const RegisterScreen = () => {
     const [storeImage, setStoreImage] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
 
+    // Distribution State
+    const { distributions, selectedDistribution } = useDistributions();
+    const [selectedDistId, setSelectedDistId] = useState<string | null>(null);
+    const [distModalVisible, setDistModalVisible] = useState(false);
+    const [distError, setDistError] = useState('');
+
+    // Default distribution to global selected one when opening form
+    useEffect(() => {
+        if (showRegisterForm && !editingStore && selectedDistribution) {
+            setSelectedDistId(selectedDistribution.id);
+        }
+    }, [showRegisterForm, editingStore, selectedDistribution]);
+
     const successAnimation = new Animated.Value(0);
+    const alertShowingRef = useRef(false);
+
+    const showAlert = (title: string, message: string, buttons?: any[]) => {
+        if (alertShowingRef.current) return;
+        alertShowingRef.current = true;
+
+        const wrappedButtons = buttons ? buttons.map(btn => ({
+            ...btn,
+            onPress: () => {
+                alertShowingRef.current = false;
+                if (btn.onPress) btn.onPress();
+            }
+        })) : [{
+            text: 'OK',
+            onPress: () => { alertShowingRef.current = false; }
+        }];
+
+        Alert.alert(title, message, wrappedButtons);
+    };
 
     const pickImage = async () => {
         try {
@@ -138,10 +196,10 @@ const RegisterScreen = () => {
 
     // Initial location request when form is opened
     useEffect(() => {
-        if (showRegisterForm) {
+        if (showRegisterForm && !editingStore) { // Only request location if not editing
             requestLocationAndCapture();
         }
-    }, [showRegisterForm]);
+    }, [showRegisterForm, editingStore]);
 
     const requestLocationAndCapture = async () => {
         setIsLoadingLocation(true);
@@ -152,7 +210,7 @@ const RegisterScreen = () => {
             const { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') {
                 setLocationError('Location permission denied');
-                Alert.alert(
+                showAlert(
                     'Location Permission Required',
                     'Please enable location access to register a customer store.',
                     [
@@ -168,10 +226,9 @@ const RegisterScreen = () => {
             const isLocationEnabled = await Location.hasServicesEnabledAsync();
             if (!isLocationEnabled) {
                 setLocationError('Location services disabled');
-                Alert.alert(
+                showAlert(
                     'Location Services Disabled',
                     'Please enable location services in your device settings to continue.',
-                    [{ text: 'OK' }]
                 );
                 setIsLoadingLocation(false);
                 return;
@@ -191,7 +248,7 @@ const RegisterScreen = () => {
 
         } catch (error) {
             setLocationError('Failed to get location');
-            Alert.alert(
+            showAlert(
                 'Location Error',
                 'Unable to get your location. Please ensure location services are enabled and try again.',
                 [
@@ -286,22 +343,18 @@ const RegisterScreen = () => {
             }
         }
 
-        if (latitude === null || longitude === null) {
-            Alert.alert('Location Required', 'Please wait for location to be captured or retry.');
+        if (!selectedDistId) {
+            setDistError('Distribution is required');
             isValid = false;
+        } else {
+            setDistError('');
         }
 
         return isValid;
     };
 
-    const handleSubmit = async () => {
-        Keyboard.dismiss();
-        if (!validateForm()) {
-            return;
-        }
-
+    const executeSubmit = async (lat: number, lon: number) => {
         setIsSubmitting(true);
-
         try {
             let imageUrl = null;
             if (storeImage) {
@@ -309,22 +362,37 @@ const RegisterScreen = () => {
                 try {
                     imageUrl = await uploadImage(storeImage);
                 } catch (err) {
-                    Alert.alert('Upload Failed', 'Failed to upload store image. Proceeding without image.');
+                    showAlert('Upload Failed', 'Failed to upload store image. Proceeding without image.');
                 } finally {
                     setIsUploading(false);
                 }
             }
 
-            // Add store to context
-            await addStore({
-                name: storeName.trim(),
-                customerName: customerName.trim(),
-                address: capturedAddress || 'Registered Location', // Use captured address
-                phone: phoneNumber.trim(),
-                latitude: latitude!,
-                longitude: longitude!,
-                imageUrl: imageUrl || undefined,
-            });
+            if (editingStore) {
+                // Update existing store
+                await updateStore(editingStore.id, {
+                    name: storeName.trim(),
+                    customerName: customerName.trim(),
+                    address: capturedAddress || 'Registered Location',
+                    phone: phoneNumber.trim(),
+                    latitude: lat,
+                    longitude: lon,
+                    imageUrl: imageUrl || undefined,
+                    distributionId: selectedDistId!,
+                });
+            } else {
+                // Add store to context
+                await addStore({
+                    name: storeName.trim(),
+                    customerName: customerName.trim(),
+                    address: capturedAddress || 'Registered Location',
+                    phone: phoneNumber.trim(),
+                    latitude: lat,
+                    longitude: lon,
+                    imageUrl: imageUrl || undefined,
+                    distributionId: selectedDistId!,
+                });
+            }
 
             // Show success animation
             Animated.sequence([
@@ -342,28 +410,55 @@ const RegisterScreen = () => {
             ]).start();
 
             // Show success message
-            Alert.alert(
+            showAlert(
                 'Success!',
-                `Customer store "${storeName.trim()}" has been registered successfully!`,
+                `Customer store "${storeName.trim()}" has been ${editingStore ? 'updated' : 'registered'} successfully!`,
                 [
                     {
                         text: 'OK',
                         onPress: () => {
-                            // Clear form
                             setStoreName('');
                             setCustomerName('');
                             setPhoneNumber('');
                             setStoreImage(null);
+                            setSelectedDistId(null);
+                            setEditingStore(null);
                             setShowRegisterForm(false);
                         },
                     },
                 ]
             );
         } catch (error) {
-            Alert.alert('Error', 'Failed to register customer store. Please try again.');
+            showAlert('Error', 'Failed to register customer store. Please try again.');
         } finally {
             setIsSubmitting(false);
         }
+    };
+
+    const handleSubmit = async () => {
+        Keyboard.dismiss();
+        if (!validateForm()) {
+            return;
+        }
+
+        if (latitude === null || longitude === null) {
+            showAlert(
+                'Location Missing',
+                'Your current location has not been captured. Would you like to continue anyway with default coordinates?',
+                [
+                    { text: 'Cancel', style: 'cancel' },
+                    { text: 'Retry GPS', onPress: requestLocationAndCapture },
+                    {
+                        text: 'Continue Anyway',
+                        onPress: () => executeSubmit(0, 0),
+                        style: 'destructive'
+                    },
+                ]
+            );
+            return;
+        }
+
+        await executeSubmit(latitude, longitude);
     };
 
     const formatCoordinate = (value: number | null, type: 'lat' | 'lon') => {
@@ -378,10 +473,36 @@ const RegisterScreen = () => {
 
             {/* Header */}
             <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
-                <View style={styles.headerContent}>
-                    <Text style={styles.headerTitle}>Register Customer</Text>
-                </View>
-
+                {!showRegisterForm ? (
+                    <View style={styles.headerContent}>
+                        <View style={styles.headerRow}>
+                            <Text style={styles.headerTitle}>Customer Registration</Text>
+                        </View>
+                        <DistributionBadge onPress={() => setDistributionModalVisible(true)} hideArrow={true} />
+                    </View>
+                ) : (
+                    <View style={styles.headerRow}>
+                        <TouchableOpacity onPress={() => {
+                            setShowRegisterForm(false);
+                            setEditingStore(null);
+                            // Reset form fields
+                            setStoreName('');
+                            setCustomerName('');
+                            setPhoneNumber('');
+                            setStoreImage(null);
+                            setSelectedDistId(null);
+                            // Reset errors
+                            setStoreNameError('');
+                            setCustomerNameError('');
+                            setPhoneError('');
+                            setDistError('');
+                        }} style={styles.headerActionBtn}>
+                            <Ionicons name="arrow-back" size={24} color="#fff" />
+                        </TouchableOpacity>
+                        <Text style={styles.headerTitleCentered}>{editingStore ? 'Edit Store Details' : 'Register New Store'}</Text>
+                        <View style={{ width: 40 }} />
+                    </View>
+                )}
             </LinearGradient>
 
             {!showRegisterForm ? (
@@ -421,12 +542,20 @@ const RegisterScreen = () => {
                                             </Text>
                                         </View>
                                     </View>
-                                    <TouchableOpacity
-                                        style={styles.deleteButton}
-                                        onPress={() => handleDelete(store.id, store.name)}
-                                    >
-                                        <Ionicons name="trash-outline" size={20} color="#ff4444" />
-                                    </TouchableOpacity>
+                                    <View style={styles.storeActions}>
+                                        <TouchableOpacity
+                                            style={styles.editButton}
+                                            onPress={() => handleEdit(store)}
+                                        >
+                                            <Ionicons name="create-outline" size={20} color="#1a73e8" />
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.deleteButton}
+                                            onPress={() => handleDelete(store.id, store.name)}
+                                        >
+                                            <Ionicons name="trash-outline" size={20} color="#ff4444" />
+                                        </TouchableOpacity>
+                                    </View>
                                 </View>
                             ))}
                         </ScrollView>
@@ -456,12 +585,6 @@ const RegisterScreen = () => {
                     behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                     style={styles.keyboardAvoid}
                 >
-                    <View style={styles.formHeader}>
-                        <TouchableOpacity onPress={() => setShowRegisterForm(false)} style={styles.backButton}>
-                            <Ionicons name="arrow-back" size={24} color="#1a73e8" />
-                        </TouchableOpacity>
-                        <Text style={styles.formTitle}>New Store Registration</Text>
-                    </View>
 
                     <ScrollView
                         style={styles.scrollView}
@@ -624,6 +747,26 @@ const RegisterScreen = () => {
                                 </Text>
                             </View>
 
+                            {/* Distribution Selection */}
+                            <View style={styles.formGroup}>
+                                <Text style={styles.label}>Distribution *</Text>
+                                <TouchableOpacity
+                                    style={[styles.inputWrapper, distError ? styles.inputWrapperError : null]}
+                                    onPress={() => setDistModalVisible(true)}
+                                >
+                                    <Ionicons name="business-outline" size={20} color="#999" />
+                                    <Text style={[styles.input, { paddingVertical: 14 }, !selectedDistId && { color: '#999' }]}>
+                                        {selectedDistId
+                                            ? distributions.find(d => d.id === selectedDistId)?.name
+                                            : 'Select Distribution'}
+                                    </Text>
+                                    <Ionicons name="chevron-down" size={20} color="#999" />
+                                </TouchableOpacity>
+                                {distError ? (
+                                    <Text style={styles.errorText}>{distError}</Text>
+                                ) : null}
+                            </View>
+
                             <View style={styles.formGroup}>
                                 <Text style={styles.label}>Store Name *</Text>
                                 <View style={[styles.inputWrapper, storeNameError ? styles.inputWrapperError : null]}>
@@ -699,11 +842,11 @@ const RegisterScreen = () => {
                             style={styles.submitBtn}
                             onPress={handleSubmit}
                             activeOpacity={0.8}
-                            disabled={isSubmitting || isLoadingLocation || !!locationError}
+                            disabled={isSubmitting}
                         >
                             <LinearGradient
                                 colors={
-                                    isSubmitting || isLoadingLocation || locationError
+                                    isSubmitting
                                         ? ['#9e9e9e', '#757575']
                                         : ['#4caf50', '#2e7d32']
                                 }
@@ -726,8 +869,7 @@ const RegisterScreen = () => {
                         </TouchableOpacity>
                     </ScrollView>
                 </KeyboardAvoidingView>
-            )
-            }
+            )}
 
             {/* Success Overlay */}
             <Animated.View
@@ -752,6 +894,19 @@ const RegisterScreen = () => {
                     <Text style={styles.successText}>Registered!</Text>
                 </View>
             </Animated.View>
+
+            {/* Distribution Selection Modal */}
+            <DistributionSelector
+                visible={distModalVisible}
+                onClose={() => setDistModalVisible(false)}
+                distributions={distributions}
+                onSelect={(dist: Distribution) => {
+                    setSelectedDistId(dist.id);
+                    setDistModalVisible(false);
+                    if (distError) setDistError('');
+                }}
+                selectedDistributionId={selectedDistId || undefined}
+            />
         </View >
     );
 };
@@ -763,27 +918,48 @@ const styles = StyleSheet.create({
     },
     header: {
         paddingHorizontal: 20,
-        paddingBottom: 24,
+        paddingBottom: 20,
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,
         paddingTop: 10,
     },
-    headerContent: {
+    headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         marginTop: 10,
-        marginBottom: 8,
+        minHeight: 40,
+    },
+    headerContent: {
+        width: '100%',
+    },
+    headerContentList: {
+        flex: 1,
+    },
+    headerActionBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     headerTitle: {
-        fontSize: 20,
+        fontSize: 22,
         fontWeight: '700',
         color: '#fff',
         textAlign: 'center',
     },
-    headerSubtitle: {
+    headerTitleCentered: {
+        fontSize: 22,
+        fontWeight: '700',
+        color: '#fff',
+        textAlign: 'center',
+        flex: 1,
+    },
+    headerSubtitle: { // This style is no longer used but kept for consistency with the provided snippet.
         fontSize: 14,
-        color: 'rgba(255,255,255,0.9)',
+        color: 'rgba(255,255,255,0.8)',
         textAlign: 'center',
     },
     listContainer: {
@@ -791,7 +967,7 @@ const styles = StyleSheet.create({
         position: 'relative',
     },
     listContent: {
-        padding: 20,
+        padding: 16,
         paddingBottom: 100,
     },
     sectionTitle: {
@@ -824,15 +1000,15 @@ const styles = StyleSheet.create({
     storeCard: {
         flexDirection: 'row',
         backgroundColor: '#fff',
-        borderRadius: 12,
+        borderRadius: 14,
         padding: 12,
-        marginBottom: 12,
+        marginBottom: 10,
         alignItems: 'center',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        shadowOpacity: 0.06,
+        shadowRadius: 8,
+        elevation: 3,
     },
     storeImageContainer: {
         width: 50,
@@ -862,9 +1038,16 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginRight: 16,
     },
+    storeActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginLeft: 'auto',
+    },
+    editButton: {
+        padding: 8,
+    },
     deleteButton: {
         padding: 8,
-        marginLeft: 'auto',
     },
     storeDetails: {
         flex: 1,
@@ -890,7 +1073,7 @@ const styles = StyleSheet.create({
         marginRight: 4,
     },
     storeAddressText: {
-        fontSize: 13,
+        fontSize: 12,
         color: '#666',
         flex: 1,
         lineHeight: 18,
@@ -898,18 +1081,18 @@ const styles = StyleSheet.create({
     fab: {
         position: 'absolute',
         bottom: 24,
-        right: 24,
+        right: 20,
         borderRadius: 28,
-        elevation: 6,
+        elevation: 8,
         shadowColor: '#1a73e8',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.35,
+        shadowRadius: 12,
     },
     fabGradient: {
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        width: 60,
+        height: 60,
+        borderRadius: 30,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -1237,7 +1420,7 @@ const styles = StyleSheet.create({
     submitBtn: {
         borderRadius: 16,
         overflow: 'hidden',
-        shadowColor: '#4caf50',
+        shadowColor: '#1a73e8',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.3,
         shadowRadius: 8,
@@ -1265,15 +1448,19 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0,0,0,0.8)',
         justifyContent: 'center',
         alignItems: 'center',
+        zIndex: 1000,
     },
     successContent: {
         alignItems: 'center',
+        backgroundColor: '#fff',
+        padding: 30,
+        borderRadius: 20,
     },
     successText: {
-        fontSize: 28,
+        marginTop: 20,
+        fontSize: 24,
         fontWeight: '700',
-        color: '#fff',
-        marginTop: 16,
+        color: '#4caf50',
     },
 });
 

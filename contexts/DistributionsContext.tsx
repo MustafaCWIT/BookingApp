@@ -18,7 +18,7 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
     const [userDistributions, setUserDistributions] = useState<UserDistribution[]>([]);
     const [selectedDistribution, setSelectedDistribution] = useState<Distribution | null>(null);
     const [loading, setLoading] = useState(true);
-    const { userId } = useAuth();
+    const { userId, isAdmin } = useAuth();
 
     // Fetch all distributions and user's default from Supabase
     const fetchUserDistributions = async () => {
@@ -66,36 +66,48 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                     isActive: dist.is_active,
                 }));
 
-                setDistributions(allDistributions);
-
                 // Map user distributions
-                if (userDistData) {
-                    const mappedUserDistributions: UserDistribution[] = userDistData.map((ud: any) => ({
-                        id: ud.id,
-                        userId: ud.user_id,
-                        distributionId: ud.distribution_id,
-                    }));
+                const mappedUserDistributions: UserDistribution[] = (userDistData || []).map((ud: any) => ({
+                    id: ud.id,
+                    userId: ud.user_id,
+                    distributionId: ud.distribution_id,
+                }));
 
-                    setUserDistributions(mappedUserDistributions);
+                setUserDistributions(mappedUserDistributions);
 
-                    // Auto-select first available assigned distribution
-                    if (mappedUserDistributions.length > 0 && !selectedDistribution) {
-                        const firstDist = allDistributions.find(d => d.id === mappedUserDistributions[0].distributionId);
-                        if (firstDist) {
-                            setSelectedDistribution(firstDist);
-                            return;
+                // Filter distributions for non-admins to only show assigned ones
+                const finalDistributions = isAdmin
+                    ? allDistributions
+                    : allDistributions.filter(d =>
+                        mappedUserDistributions.some(ud => ud.distributionId === d.id)
+                    );
+
+                setDistributions(finalDistributions);
+
+                // Auto-select logic
+                if (finalDistributions.length > 0) {
+                    // 1. If we already have a selection and it's still in the list, keep it
+                    if (selectedDistribution && finalDistributions.some(d => d.id === selectedDistribution.id)) {
+                        // Keep current selection
+                    }
+                    // 2. Otherwise, if the user has assigned distributions, pick the first assigned one
+                    else if (mappedUserDistributions.length > 0) {
+                        const firstAssigned = finalDistributions.find(d =>
+                            mappedUserDistributions.some(ud => ud.distributionId === d.id)
+                        );
+                        if (firstAssigned) {
+                            setSelectedDistribution(firstAssigned);
+                        } else {
+                            // This case shouldn't happen if finalDistributions is filtered correctly
+                            setSelectedDistribution(finalDistributions[0]);
                         }
                     }
-
-                    // Fallback to first available from allDistributions
-                    if (allDistributions.length > 0 && !selectedDistribution) {
-                        setSelectedDistribution(allDistributions[0]);
+                    // 3. Fallback for admins or users with no assignments (if any were found)
+                    else if (isAdmin) {
+                        setSelectedDistribution(finalDistributions[0]);
                     }
                 } else {
-                    // No user distributions, just select first available
-                    if (allDistributions.length > 0 && !selectedDistribution) {
-                        setSelectedDistribution(allDistributions[0]);
-                    }
+                    setSelectedDistribution(null);
                 }
             }
         } catch (error) {
@@ -105,10 +117,10 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
         }
     };
 
-    // Fetch distributions on mount and when userId changes
+    // Fetch distributions on mount and when userId or isAdmin changes
     useEffect(() => {
         fetchUserDistributions();
-    }, [userId]);
+    }, [userId, isAdmin]);
 
     const selectDistribution = (distribution: Distribution) => {
         setSelectedDistribution(distribution);

@@ -8,15 +8,42 @@ import { Distribution } from '../lib/supabase';
 interface DistributionSelectorProps {
     visible: boolean;
     onClose: () => void;
+    distributions?: Distribution[];
+    onSelect?: (distribution: Distribution) => void;
+    selectedDistributionId?: string;
+    title?: string;
+    subtext?: string;
 }
 
-export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visible, onClose }) => {
-    const { distributions, selectedDistribution, selectDistribution } = useDistributions();
+export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
+    visible,
+    onClose,
+    distributions: propsDistributions,
+    onSelect,
+    selectedDistributionId,
+    title = 'Select Distribution',
+    subtext = 'Choose a distribution to continue'
+}) => {
+    const {
+        distributions: contextDistributions,
+        selectedDistribution: contextSelectedDist,
+        selectDistribution: contextSelectDist
+    } = useDistributions();
+
     const insets = useSafeAreaInsets();
 
+    const isPropDriven = propsDistributions !== undefined || onSelect !== undefined;
+
+    const finalDistributions = propsDistributions || contextDistributions;
+    const finalSelectedId = isPropDriven ? selectedDistributionId : (selectedDistributionId || contextSelectedDist?.id);
+
     const handleSelectDistribution = (distribution: Distribution) => {
-        selectDistribution(distribution);
-        onClose();
+        if (onSelect) {
+            onSelect(distribution);
+        } else {
+            contextSelectDist(distribution);
+            onClose();
+        }
     };
 
     return (
@@ -33,8 +60,8 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
                     <View style={styles.modalContainer}>
                         <View style={styles.modalHeader}>
                             <View>
-                                <Text style={styles.modalTitle}>Select Distribution</Text>
-                                <Text style={styles.modalSubtext}>Choose a distribution to filter products</Text>
+                                <Text style={styles.modalTitle}>{title}</Text>
+                                <Text style={styles.modalSubtext}>{subtext}</Text>
                             </View>
                             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
                                 <Ionicons name="close" size={24} color="#666" />
@@ -42,7 +69,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
                         </View>
 
                         <FlatList
-                            data={distributions}
+                            data={finalDistributions}
                             keyExtractor={(item) => item.id}
                             contentContainerStyle={[
                                 styles.distributionList,
@@ -52,7 +79,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
                                 <TouchableOpacity
                                     style={[
                                         styles.distributionItem,
-                                        selectedDistribution?.id === item.id && styles.selectedItem,
+                                        finalSelectedId === item.id && styles.selectedItem,
                                     ]}
                                     onPress={() => handleSelectDistribution(item)}
                                 >
@@ -60,13 +87,13 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
                                         <Ionicons
                                             name="business"
                                             size={22}
-                                            color={selectedDistribution?.id === item.id ? '#1a73e8' : '#666'}
+                                            color={finalSelectedId === item.id ? '#1a73e8' : '#666'}
                                         />
                                     </View>
                                     <View style={styles.distributionInfo}>
                                         <Text style={[
                                             styles.distributionName,
-                                            selectedDistribution?.id === item.id && styles.selectedDistributionName
+                                            finalSelectedId === item.id && styles.selectedDistributionName
                                         ]}>
                                             {item.name}
                                         </Text>
@@ -74,7 +101,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
                                             <Text style={styles.distributionDescription}>{item.description}</Text>
                                         )}
                                     </View>
-                                    {selectedDistribution?.id === item.id && (
+                                    {finalSelectedId === item.id && (
                                         <Ionicons name="checkmark-circle" size={24} color="#1a73e8" />
                                     )}
                                 </TouchableOpacity>
@@ -93,7 +120,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
     );
 };
 
-export const DistributionBadge: React.FC<{ onPress: () => void }> = ({ onPress }) => {
+export const DistributionBadge: React.FC<{ onPress: () => void; hideArrow?: boolean }> = ({ onPress, hideArrow }) => {
     const { selectedDistribution, loading } = useDistributions();
 
     if (loading || !selectedDistribution) {
@@ -107,7 +134,7 @@ export const DistributionBadge: React.FC<{ onPress: () => void }> = ({ onPress }
                 <Text style={styles.badgeLabel}>Distribution:</Text>
                 <Text style={styles.badgeText}>{selectedDistribution.name}</Text>
             </View>
-            <Ionicons name="chevron-down" size={18} color="#fff" style={styles.dropdownIcon} />
+            {!hideArrow && <Ionicons name="chevron-down" size={18} color="#fff" style={styles.dropdownIcon} />}
         </TouchableOpacity>
     );
 };

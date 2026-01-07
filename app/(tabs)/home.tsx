@@ -100,10 +100,18 @@ export default function HomeScreen() {
     : filteredOrders;
 
   // Convert Order to display format with itemsCount
-  const displayOrders = searchFilteredOrders.map(order => ({
-    ...order,
-    itemsCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
-  }));
+  const displayOrders = searchFilteredOrders.map(order => {
+    // Calculate a stable numeric ID based on the order's position in the original orders list
+    // Since orders are sorted by date DESC, the oldest order (at the end) is #1
+    const originalIndex = orders.findIndex(o => o.id === order.id);
+    const numericId = originalIndex !== -1 ? orders.length - originalIndex : 0;
+
+    return {
+      ...order,
+      itemsCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+      numericId: numericId,
+    };
+  });
 
   const formatCurrency = (amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
@@ -393,7 +401,7 @@ export default function HomeScreen() {
   };
 
 
-  const renderOrderCard = ({ item }: { item: Order & { itemsCount: number } }) => {
+  const renderOrderCard = ({ item }: { item: Order & { itemsCount: number; numericId: number } }) => {
     const config = statusConfig[item.status];
     // Find store to get image
     const store = stores.find(s => s.name === item.storeName && s.address === item.storeAddress);
@@ -426,6 +434,10 @@ export default function HomeScreen() {
         <View style={styles.orderDivider} />
 
         <View style={styles.orderDetails}>
+          <View style={styles.detailItem}>
+            <Ionicons name="finger-print-outline" size={16} color="#1a73e8" />
+            <Text style={[styles.detailText, { fontWeight: '700', color: '#1a73e8' }]}>Order #{item.numericId}</Text>
+          </View>
           <View style={styles.detailItem}>
             <Ionicons name="cube-outline" size={16} color="#666" />
             <Text style={styles.detailText}>{item.itemsCount} Items</Text>
@@ -468,12 +480,14 @@ export default function HomeScreen() {
           >
             <Ionicons name="eye-outline" size={20} color="#666" />
           </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.deleteBtn]}
-            onPress={() => handleDeleteOrder(item.id)}
-          >
-            <Ionicons name="trash-outline" size={20} color="#ff5252" />
-          </TouchableOpacity>
+          {item.status !== 'approved' && (
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.deleteBtn]}
+              onPress={() => handleDeleteOrder(item.id)}
+            >
+              <Ionicons name="trash-outline" size={20} color="#ff5252" />
+            </TouchableOpacity>
+          )}
           {item.status === 'draft' && (
             <TouchableOpacity
               style={[styles.actionBtn, styles.submitBtn]}
@@ -672,7 +686,7 @@ export default function HomeScreen() {
                       </View>
                       <View style={styles.modalRow}>
                         <Text style={styles.modalLabel}>Order ID:</Text>
-                        <Text style={styles.modalValue}>{selectedOrder.id}</Text>
+                        <Text style={styles.modalValue}>#{(selectedOrder as any).numericId || orders.length - orders.findIndex(o => o.id === selectedOrder.id)}</Text>
                       </View>
                       <View style={styles.modalRow}>
                         <Text style={styles.modalLabel}>Date:</Text>

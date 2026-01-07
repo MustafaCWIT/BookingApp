@@ -19,6 +19,7 @@ export interface Store {
 interface StoresContextType {
     getAllStores: () => Store[];
     addStore: (store: Omit<Store, 'id'>) => Promise<void>;
+    updateStore: (id: string, store: Partial<Omit<Store, 'id'>>) => Promise<void>;
     deleteStore: (id: string) => Promise<void>;
     getRegisteredStores: () => Store[];
     loading: boolean;
@@ -80,7 +81,12 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     // Fetch stores when distribution changes
     useEffect(() => {
         if (selectedDistribution) {
+            // Clear existing stores immediately when distribution changes
+            setStores([]);
             fetchStores();
+        } else {
+            // Clear stores if no distribution is selected
+            setStores([]);
         }
     }, [selectedDistribution]);
 
@@ -105,7 +111,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                         is_default: false,
                         registered_by: userId,
                         image_url: store.imageUrl,
-                        distribution_id: selectedDistribution.id,
+                        distribution_id: store.distributionId || selectedDistribution?.id,
                     },
                 ])
                 .select()
@@ -116,19 +122,21 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             }
 
             if (data) {
-                const newStore: Store = {
-                    id: data.id,
-                    name: data.name,
-                    customerName: data.customer_name,
-                    address: data.address,
-                    phone: data.phone || '',
-                    latitude: Number(data.latitude),
-                    longitude: Number(data.longitude),
-                    registered_by: data.registered_by,
-                    imageUrl: data.image_url,
-                    distributionId: data.distribution_id,
-                };
-                setStores((prevStores) => [...prevStores, newStore]);
+                if (!selectedDistribution || data.distribution_id === selectedDistribution.id) {
+                    const newStore: Store = {
+                        id: data.id,
+                        name: data.name,
+                        customerName: data.customer_name,
+                        address: data.address,
+                        phone: data.phone || '',
+                        latitude: Number(data.latitude),
+                        longitude: Number(data.longitude),
+                        registered_by: data.registered_by,
+                        imageUrl: data.image_url,
+                        distributionId: data.distribution_id,
+                    };
+                    setStores((prevStores) => [...prevStores, newStore]);
+                }
 
                 // Also insert into user_stores for redundancy if needed, but primary link is registered_by
                 await supabase.from('user_stores').insert([
@@ -140,6 +148,65 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 ]);
             }
         } catch (error) {
+            throw error;
+        }
+    };
+
+    // Update store
+    const updateStore = async (id: string, store: Partial<Omit<Store, 'id'>>) => {
+        try {
+            const dbUpdates: any = {};
+            if (store.name) dbUpdates.name = store.name;
+            if (store.customerName) dbUpdates.customer_name = store.customerName;
+            if (store.address) dbUpdates.address = store.address;
+            if (store.phone) dbUpdates.phone = store.phone;
+            if (store.latitude !== undefined) dbUpdates.latitude = store.latitude;
+            if (store.longitude !== undefined) dbUpdates.longitude = store.longitude;
+            if (store.imageUrl) dbUpdates.image_url = store.imageUrl;
+            if (store.distributionId) dbUpdates.distribution_id = store.distributionId;
+
+            const { data, error } = await supabase
+                .from('stores')
+                .update(dbUpdates)
+                .eq('id', id)
+                .select()
+                .single();
+
+            if (error) {
+                throw error;
+            }
+
+            if (data) {
+                const updatedStore: Store = {
+                    id: data.id,
+                    name: data.name,
+                    customerName: data.customer_name,
+                    address: data.address,
+                    phone: data.phone || '',
+                    latitude: Number(data.latitude),
+                    longitude: Number(data.longitude),
+                    registered_by: data.registered_by,
+                    imageUrl: data.image_url,
+                    distributionId: data.distribution_id,
+                };
+
+                setStores((prevStores) => {
+                    // Remove if it no longer matches the distribution filter
+                    if (selectedDistribution && data.distribution_id !== selectedDistribution.id) {
+                        return prevStores.filter((s) => s.id !== id);
+                    }
+                    // Update or add if it matches
+                    const exists = prevStores.some(s => s.id === id);
+                    if (exists) {
+                        return prevStores.map((s) => (s.id === id ? updatedStore : s));
+                    } else if (!selectedDistribution || data.distribution_id === selectedDistribution.id) {
+                        return [...prevStores, updatedStore];
+                    }
+                    return prevStores;
+                });
+            }
+        } catch (error) {
+            console.error('Error updating store:', error);
             throw error;
         }
     };
@@ -170,9 +237,16 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const getRegisteredStores = () => {
-        // Filter stores registered by the current user
+        // Filter stores registered by the current user and matching the selected distribution
         if (!userId) return [];
-        return stores.filter(store => store.registered_by === userId);
+        let filteredStores = stores.filter(store => store.registered_by === userId);
+
+        // Safety filter to ensure we only show stores for the selected distribution
+        if (selectedDistribution) {
+            filteredStores = filteredStores.filter(store => store.distributionId === selectedDistribution.id);
+        }
+
+        return filteredStores;
     };
 
     const refreshStores = async () => {
@@ -184,6 +258,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             value={{
                 getAllStores,
                 addStore,
+                updateStore,
                 deleteStore,
                 getRegisteredStores,
                 loading,

@@ -181,7 +181,7 @@ export default function StoresScreen() {
 
       return data.publicUrl;
     } catch (error) {
-      console.error('Upload error:', error);
+
       throw error;
     }
   };

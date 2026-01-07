@@ -10,17 +10,24 @@ export default function AdminLayout() {
         screenOptions={{
           tabBarActiveTintColor: "#d32f2f",
           tabBarInactiveTintColor: "#666",
+          tabBarShowLabel: true,
           tabBarStyle: {
             backgroundColor: "#fff",
             borderTopWidth: 1,
             borderTopColor: "#e8ecf4",
-            height: Platform.OS === 'android' ? 60 : 70,
-            paddingBottom: Platform.OS === 'android' ? 8 : 12,
+            height: Platform.OS === 'android' ? 60 : 75,
+            paddingBottom: Platform.OS === 'android' ? 8 : 22,
             paddingTop: 8,
+            paddingHorizontal: 4,
           },
           tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: "600",
+            fontSize: 5.8,
+            fontWeight: "500",
+            marginBottom: Platform.OS === 'ios' ? -5 : 0,
+          },
+          tabBarItemStyle: {
+            padding: 0,
+            flex: 1,
           },
           headerShown: false,
         }}

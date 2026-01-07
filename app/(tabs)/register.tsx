@@ -131,7 +131,7 @@ const RegisterScreen = () => {
 
             return data.publicUrl;
         } catch (error) {
-            console.error('Upload error:', error);
+
             throw error;
         }
     };

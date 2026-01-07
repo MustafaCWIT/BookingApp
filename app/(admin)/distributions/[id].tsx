@@ -15,7 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAdmin, DistributionUser, AdminSalesman } from '../../../contexts/AdminContext';
+import { useAdmin, DistributionUser, AdminSalesman, AdminStore } from '../../../contexts/AdminContext';
 
 export default function DistributionDetailsScreen() {
     const { id } = useLocalSearchParams();
@@ -25,20 +25,25 @@ export default function DistributionDetailsScreen() {
         distributions,
         getDistributionUsers,
         salesmen,
+        stores,
         assignUserToDistribution,
         removeUserFromDistribution,
-        setUserDefaultDistribution
+        setUserDefaultDistribution,
+        assignStoreToDistribution,
+        removeStoreFromDistribution: removeStore
     } = useAdmin();
 
+    const [activeTab, setActiveTab] = useState<'users' | 'stores'>('users');
     const [distribution, setDistribution] = useState<any>(null);
     const [users, setUsers] = useState<DistributionUser[]>([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
     const [modalVisible, setModalVisible] = useState(false);
-    const [searchQuery, setSearchQuery] = useState(''); // Search for adding new users
-    const [assignedSearchQuery, setAssignedSearchQuery] = useState(''); // Search for already assigned users
+    const [searchQuery, setSearchQuery] = useState(''); // Search in modal
+    const [assignedSearchQuery, setAssignedSearchQuery] = useState(''); // Search in list
     const [addingUserId, setAddingUserId] = useState<string | null>(null);
+    const [addingStoreId, setAddingStoreId] = useState<string | null>(null);
 
     useEffect(() => {
         if (id && distributions.length > 0) {
@@ -54,7 +59,7 @@ export default function DistributionDetailsScreen() {
             const data = await getDistributionUsers(id as string);
             setUsers(data);
         } catch (error) {
-            console.error(error);
+
             Alert.alert('Error', 'Failed to load users');
         } finally {
             setLoading(false);
@@ -76,6 +81,43 @@ export default function DistributionDetailsScreen() {
         } finally {
             setAddingUserId(null);
         }
+    };
+
+    const handleAssignStore = async (storeId: string) => {
+        if (!id) return;
+        setAddingStoreId(storeId);
+        try {
+            await assignStoreToDistribution(storeId, id as string);
+            Alert.alert('Success', 'Store assigned successfully');
+            setModalVisible(false);
+            setSearchQuery('');
+        } catch (error: any) {
+            Alert.alert('Error', error.message || 'Failed to assign store');
+        } finally {
+            setAddingStoreId(null);
+        }
+    };
+
+    const handleRemoveStore = (store: AdminStore) => {
+        Alert.alert(
+            'Delete Store',
+            `Are you sure you want to permanently delete ${store.name}? This will remove it from the system entirely.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await removeStore(store.id);
+                            // Store list will update automatically via context
+                        } catch (error) {
+                            Alert.alert('Error', 'Failed to remove store');
+                        }
+                    }
+                }
+            ]
+        );
     };
 
     const handleRemoveUser = (user: DistributionUser) => {
@@ -124,16 +166,23 @@ export default function DistributionDetailsScreen() {
     };
 
     const filteredSalesmen = salesmen.filter(s => {
-        // Filter out already assigned users
         const isAssigned = users.some(u => u.userId === s.id);
         if (isAssigned) return false;
-
-        // Search filter
         if (!searchQuery.trim()) return true;
         const query = searchQuery.trim().toLowerCase();
         return (
             s.salesmanName.toLowerCase().includes(query) ||
             s.salesmanId.toLowerCase().includes(query)
+        );
+    });
+
+    const filteredAvailableStores = stores.filter(s => {
+        if (s.distributionId === id) return false;
+        if (!searchQuery.trim()) return true;
+        const query = searchQuery.trim().toLowerCase();
+        return (
+            s.name.toLowerCase().includes(query) ||
+            s.address.toLowerCase().includes(query)
         );
     });
 
@@ -143,6 +192,16 @@ export default function DistributionDetailsScreen() {
         return (
             user.userName.toLowerCase().includes(query) ||
             (user.email && user.email.toLowerCase().includes(query))
+        );
+    });
+
+    const assignedStores = stores.filter(s => s.distributionId === id);
+    const filteredAssignedStores = assignedStores.filter(store => {
+        if (!assignedSearchQuery.trim()) return true;
+        const query = assignedSearchQuery.trim().toLowerCase();
+        return (
+            store.name.toLowerCase().includes(query) ||
+            store.address.toLowerCase().includes(query)
         );
     });
 
@@ -162,8 +221,8 @@ export default function DistributionDetailsScreen() {
     const renderUserItem = ({ item }: { item: DistributionUser }) => (
         <View style={styles.userCard}>
             <View style={styles.userInfo}>
-                <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{item.userName.charAt(0)}</Text>
+                <View style={[styles.avatar, { backgroundColor: '#e3f2fd' }]}>
+                    <Text style={[styles.avatarText, { color: '#1565c0' }]}>{item.userName.charAt(0)}</Text>
                 </View>
                 <View>
                     <Text style={styles.userName}>{item.userName}</Text>
@@ -195,6 +254,29 @@ export default function DistributionDetailsScreen() {
         </View>
     );
 
+    const renderStoreItem = ({ item }: { item: AdminStore }) => (
+        <View style={styles.userCard}>
+            <View style={styles.userInfo}>
+                <View style={[styles.avatar, { backgroundColor: '#f3e5f5' }]}>
+                    <Text style={[styles.avatarText, { color: '#7b1fa2' }]}>{item.name.charAt(0)}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
+                    <Text style={styles.userEmail} numberOfLines={1}>{item.address}</Text>
+                </View>
+            </View>
+
+            <View style={styles.userActions}>
+                <TouchableOpacity
+                    style={[styles.iconBtn, styles.removeBtn]}
+                    onPress={() => handleRemoveStore(item)}
+                >
+                    <Ionicons name="trash-outline" size={20} color="#f44336" />
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
@@ -206,24 +288,51 @@ export default function DistributionDetailsScreen() {
                     </TouchableOpacity>
                     <View style={styles.headerContent}>
                         <Text style={styles.headerTitle}>{distribution?.name || 'Loading...'}</Text>
-                        <Text style={styles.headerSubtitle}>User Management</Text>
+                        <Text style={styles.headerSubtitle}>Management</Text>
                     </View>
                     <TouchableOpacity
                         style={styles.headerAddBtn}
-                        onPress={() => setModalVisible(true)}
+                        onPress={() => {
+                            setSearchQuery('');
+                            setModalVisible(true);
+                        }}
                     >
-                        <Ionicons name="person-add" size={22} color="#fff" />
+                        <Ionicons name={activeTab === 'users' ? "person-add" : "add-circle"} size={22} color="#fff" />
+                    </TouchableOpacity>
+                </View>
+
+                {/* Tab Switcher */}
+                <View style={styles.tabContainer}>
+                    <TouchableOpacity
+                        style={[styles.tab, activeTab === 'users' && styles.activeTab]}
+                        onPress={() => {
+                            setActiveTab('users');
+                            setAssignedSearchQuery('');
+                        }}
+                    >
+                        <Ionicons name="people" size={18} color={activeTab === 'users' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+                        <Text style={[styles.tabText, activeTab === 'users' && styles.activeTabText]}>Users</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.tab, activeTab === 'stores' && styles.activeTab]}
+                        onPress={() => {
+                            setActiveTab('stores');
+                            setAssignedSearchQuery('');
+                        }}
+                    >
+                        <Ionicons name="storefront" size={18} color={activeTab === 'stores' ? '#fff' : 'rgba(255,255,255,0.6)'} />
+                        <Text style={[styles.tabText, activeTab === 'stores' && styles.activeTabText]}>Stores</Text>
                     </TouchableOpacity>
                 </View>
             </LinearGradient>
 
-            {/* Assigned Users Search */}
+            {/* Assigned Search */}
             <View style={styles.assignedSearchWrapper}>
                 <View style={styles.assignedSearchBox}>
                     <Ionicons name="search" size={18} color="#999" />
                     <TextInput
                         style={styles.assignedSearchInput}
-                        placeholder="Search assigned users..."
+                        placeholder={activeTab === 'users' ? "Search assigned users..." : "Search assigned stores..."}
                         placeholderTextColor="#999"
                         value={assignedSearchQuery}
                         onChangeText={setAssignedSearchQuery}
@@ -243,8 +352,8 @@ export default function DistributionDetailsScreen() {
                 </View>
             ) : (
                 <FlatList
-                    data={filteredAssignedUsers}
-                    renderItem={renderUserItem}
+                    data={(activeTab === 'users' ? filteredAssignedUsers : filteredAssignedStores) as any[]}
+                    renderItem={activeTab === 'users' ? (renderUserItem as any) : (renderStoreItem as any)}
                     keyExtractor={item => item.id}
                     contentContainerStyle={styles.listContent}
                     refreshing={refreshing}
@@ -254,19 +363,29 @@ export default function DistributionDetailsScreen() {
                     }}
                     ListHeaderComponent={
                         <View style={styles.listHeader}>
-                            <Text style={styles.sectionTitle}>Assigned Users ({filteredAssignedUsers.length})</Text>
+                            <Text style={styles.sectionTitle}>
+                                {activeTab === 'users'
+                                    ? `Assigned Users (${filteredAssignedUsers.length})`
+                                    : `Assigned Stores (${filteredAssignedStores.length})`}
+                            </Text>
                         </View>
                     }
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
-                            <Ionicons name="people-outline" size={64} color="#ccc" />
-                            <Text style={styles.emptyText}>No users found</Text>
+                            <Ionicons
+                                name={activeTab === 'users' ? "people-outline" : "storefront-outline"}
+                                size={64}
+                                color="#ccc"
+                            />
+                            <Text style={styles.emptyText}>No {activeTab} found</Text>
                             {!assignedSearchQuery && (
                                 <TouchableOpacity
                                     style={styles.addFirstBtn}
                                     onPress={() => setModalVisible(true)}
                                 >
-                                    <Text style={styles.addFirstBtnText}>Assign Users</Text>
+                                    <Text style={styles.addFirstBtnText}>
+                                        {activeTab === 'users' ? 'Assign Users' : 'Assign Stores'}
+                                    </Text>
                                 </TouchableOpacity>
                             )}
                         </View>
@@ -284,7 +403,9 @@ export default function DistributionDetailsScreen() {
                 <View style={styles.modalOverlay}>
                     <View style={styles.modalContent}>
                         <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Assign User</Text>
+                            <Text style={styles.modalTitle}>
+                                {activeTab === 'users' ? 'Assign User' : 'Assign Store'}
+                            </Text>
                             <TouchableOpacity onPress={() => setModalVisible(false)}>
                                 <Ionicons name="close" size={24} color="#666" />
                             </TouchableOpacity>
@@ -294,32 +415,44 @@ export default function DistributionDetailsScreen() {
                             <Ionicons name="search" size={20} color="#999" />
                             <TextInput
                                 style={styles.searchInput}
-                                placeholder="Search salesmen..."
+                                placeholder={activeTab === 'users' ? "Search salesmen..." : "Search stores..."}
                                 value={searchQuery}
                                 onChangeText={setSearchQuery}
                             />
                         </View>
 
                         <FlatList
-                            data={filteredSalesmen}
+                            data={activeTab === 'users' ? (filteredSalesmen as any) : (filteredAvailableStores as any)}
                             keyExtractor={item => item.id}
                             contentContainerStyle={styles.modalList}
-                            renderItem={({ item }) => (
+                            renderItem={({ item }: { item: any }) => (
                                 <TouchableOpacity
                                     style={styles.salesmanItem}
-                                    onPress={() => handleAssignUser(item.id)}
-                                    disabled={addingUserId === item.id}
+                                    onPress={() => activeTab === 'users' ? handleAssignUser(item.id) : handleAssignStore(item.id)}
+                                    disabled={activeTab === 'users' ? (addingUserId === item.id) : (addingStoreId === item.id)}
                                 >
                                     <View style={styles.salesmanInfo}>
-                                        <View style={styles.avatarSmall}>
-                                            <Text style={styles.avatarTextSmall}>{item.salesmanName.charAt(0)}</Text>
+                                        <View style={[
+                                            styles.avatarSmall,
+                                            { backgroundColor: activeTab === 'users' ? '#eeeeee' : '#f3e5f5' }
+                                        ]}>
+                                            <Text style={[
+                                                styles.avatarTextSmall,
+                                                { color: activeTab === 'users' ? '#666' : '#7b1fa2' }
+                                            ]}>
+                                                {(activeTab === 'users' ? item.salesmanName : item.name).charAt(0)}
+                                            </Text>
                                         </View>
-                                        <View>
-                                            <Text style={styles.salesmanName}>{item.salesmanName}</Text>
-                                            <Text style={styles.salesmanId}>ID: {item.salesmanId}</Text>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.salesmanName} numberOfLines={1}>
+                                                {activeTab === 'users' ? item.salesmanName : item.name}
+                                            </Text>
+                                            <Text style={styles.salesmanId} numberOfLines={1}>
+                                                {activeTab === 'users' ? `ID: ${item.salesmanId}` : item.address}
+                                            </Text>
                                         </View>
                                     </View>
-                                    {addingUserId === item.id ? (
+                                    {(activeTab === 'users' ? addingUserId === item.id : addingStoreId === item.id) ? (
                                         <ActivityIndicator size="small" color="#d32f2f" />
                                     ) : (
                                         <Ionicons name="add-circle-outline" size={24} color="#d32f2f" />
@@ -328,7 +461,7 @@ export default function DistributionDetailsScreen() {
                             )}
                             ListEmptyComponent={
                                 <View style={styles.emptyModal}>
-                                    <Text style={styles.emptyText}>No available salesmen found</Text>
+                                    <Text style={styles.emptyText}>No available {activeTab} found</Text>
                                 </View>
                             }
                         />
@@ -373,6 +506,33 @@ const styles = StyleSheet.create({
     headerSubtitle: {
         fontSize: 13,
         color: 'rgba(255,255,255,0.8)',
+    },
+    tabContainer: {
+        flexDirection: 'row',
+        marginTop: 20,
+        backgroundColor: 'rgba(255,255,255,0.1)',
+        borderRadius: 12,
+        padding: 4,
+    },
+    tab: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 10,
+        borderRadius: 10,
+        gap: 8,
+    },
+    activeTab: {
+        backgroundColor: '#fff',
+    },
+    tabText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: 'rgba(255,255,255,0.7)',
+    },
+    activeTabText: {
+        color: '#d32f2f',
     },
     assignedSearchWrapper: {
         paddingHorizontal: 16,
@@ -538,6 +698,7 @@ const styles = StyleSheet.create({
         borderTopLeftRadius: 20,
         borderTopRightRadius: 20,
         height: '70%',
+        width: '100%',
     },
     modalHeader: {
         flexDirection: 'row',
@@ -579,6 +740,8 @@ const styles = StyleSheet.create({
     salesmanInfo: {
         flexDirection: 'row',
         alignItems: 'center',
+        flex: 1,
+        marginRight: 12,
     },
     avatarSmall: {
         width: 32,

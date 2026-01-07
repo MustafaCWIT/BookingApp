@@ -118,7 +118,7 @@ export default function ProductsScreen() {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error('Error fetching products:', error);
+
         return;
       }
 
@@ -138,7 +138,7 @@ export default function ProductsScreen() {
         setProducts(mappedProducts);
       }
     } catch (error) {
-      console.error('Error in fetchProducts:', error);
+
       Alert.alert('Error', 'Failed to fetch products');
     } finally {
       setLoading(false);
@@ -286,7 +286,7 @@ export default function ProductsScreen() {
 
       return data.publicUrl;
     } catch (error) {
-      console.error('Upload error:', error);
+
       throw error;
     } finally {
       setIsUploading(false);
@@ -327,7 +327,7 @@ export default function ProductsScreen() {
 
       setProducts(prev => [newProduct, ...prev]);
     } catch (error) {
-      console.error('Error adding product:', error);
+
       throw error;
     }
   };
@@ -412,7 +412,7 @@ export default function ProductsScreen() {
 
       Alert.alert('Success', `Product ${newStatus ? 'activated' : 'deactivated'} successfully`);
     } catch (error) {
-      console.error('Error toggling product status:', error);
+
       Alert.alert('Error', 'Failed to update product status');
     }
   };

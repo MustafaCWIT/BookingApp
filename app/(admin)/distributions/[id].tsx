@@ -35,9 +35,9 @@ export default function DistributionDetailsScreen() {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
 
-    // Add User Modal State
     const [modalVisible, setModalVisible] = useState(false);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState(''); // Search for adding new users
+    const [assignedSearchQuery, setAssignedSearchQuery] = useState(''); // Search for already assigned users
     const [addingUserId, setAddingUserId] = useState<string | null>(null);
 
     useEffect(() => {
@@ -130,10 +130,19 @@ export default function DistributionDetailsScreen() {
 
         // Search filter
         if (!searchQuery.trim()) return true;
-        const query = searchQuery.toLowerCase();
+        const query = searchQuery.trim().toLowerCase();
         return (
             s.salesmanName.toLowerCase().includes(query) ||
             s.salesmanId.toLowerCase().includes(query)
+        );
+    });
+
+    const filteredAssignedUsers = users.filter(user => {
+        if (!assignedSearchQuery.trim()) return true;
+        const query = assignedSearchQuery.trim().toLowerCase();
+        return (
+            user.userName.toLowerCase().includes(query) ||
+            (user.email && user.email.toLowerCase().includes(query))
         );
     });
 
@@ -208,13 +217,33 @@ export default function DistributionDetailsScreen() {
                 </View>
             </LinearGradient>
 
+            {/* Assigned Users Search */}
+            <View style={styles.assignedSearchWrapper}>
+                <View style={styles.assignedSearchBox}>
+                    <Ionicons name="search" size={18} color="#999" />
+                    <TextInput
+                        style={styles.assignedSearchInput}
+                        placeholder="Search assigned users..."
+                        placeholderTextColor="#999"
+                        value={assignedSearchQuery}
+                        onChangeText={setAssignedSearchQuery}
+                        autoCapitalize="none"
+                    />
+                    {assignedSearchQuery.trim().length > 0 && (
+                        <TouchableOpacity onPress={() => setAssignedSearchQuery('')}>
+                            <Ionicons name="close-circle" size={18} color="#999" />
+                        </TouchableOpacity>
+                    )}
+                </View>
+            </View>
+
             {loading ? (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color="#d32f2f" />
                 </View>
             ) : (
                 <FlatList
-                    data={users}
+                    data={filteredAssignedUsers}
                     renderItem={renderUserItem}
                     keyExtractor={item => item.id}
                     contentContainerStyle={styles.listContent}
@@ -225,19 +254,21 @@ export default function DistributionDetailsScreen() {
                     }}
                     ListHeaderComponent={
                         <View style={styles.listHeader}>
-                            <Text style={styles.sectionTitle}>Assigned Users ({users.length})</Text>
+                            <Text style={styles.sectionTitle}>Assigned Users ({filteredAssignedUsers.length})</Text>
                         </View>
                     }
                     ListEmptyComponent={
                         <View style={styles.emptyState}>
                             <Ionicons name="people-outline" size={64} color="#ccc" />
-                            <Text style={styles.emptyText}>No users assigned to this distribution</Text>
-                            <TouchableOpacity
-                                style={styles.addFirstBtn}
-                                onPress={() => setModalVisible(true)}
-                            >
-                                <Text style={styles.addFirstBtnText}>Assign Users</Text>
-                            </TouchableOpacity>
+                            <Text style={styles.emptyText}>No users found</Text>
+                            {!assignedSearchQuery && (
+                                <TouchableOpacity
+                                    style={styles.addFirstBtn}
+                                    onPress={() => setModalVisible(true)}
+                                >
+                                    <Text style={styles.addFirstBtnText}>Assign Users</Text>
+                                </TouchableOpacity>
+                            )}
                         </View>
                     }
                 />
@@ -342,6 +373,30 @@ const styles = StyleSheet.create({
     headerSubtitle: {
         fontSize: 13,
         color: 'rgba(255,255,255,0.8)',
+    },
+    assignedSearchWrapper: {
+        paddingHorizontal: 16,
+        paddingTop: 16,
+        paddingBottom: 4,
+    },
+    assignedSearchBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        paddingHorizontal: 14,
+        height: 44,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 4,
+        elevation: 2,
+        gap: 10,
+    },
+    assignedSearchInput: {
+        flex: 1,
+        fontSize: 14,
+        color: '#1a1a2e',
     },
     headerAddBtn: {
         width: 40,

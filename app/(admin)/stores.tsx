@@ -542,8 +542,14 @@ export default function StoresScreen() {
 
         {/* Header */}
         <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
-          <View style={styles.headerContent}>
-            <Text style={styles.headerTitle}>Add New Store</Text>
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => { setShowRegisterForm(false); resetForm(); }} style={styles.headerActionBtn}>
+              <Ionicons name="arrow-back" size={24} color="#fff" />
+            </TouchableOpacity>
+            <View style={[styles.headerContentList, { marginLeft: 12 }]}>
+              <Text style={styles.headerTitle}>Add New Store</Text>
+              <Text style={styles.headerSubtitle}>Enter store details below</Text>
+            </View>
           </View>
         </LinearGradient>
 
@@ -551,12 +557,6 @@ export default function StoresScreen() {
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardAvoid}
         >
-          <View style={styles.formHeader}>
-            <TouchableOpacity onPress={() => { setShowRegisterForm(false); resetForm(); }} style={styles.backButton}>
-              <Ionicons name="arrow-back" size={24} color="#d32f2f" />
-            </TouchableOpacity>
-            <Text style={styles.formTitle}>New Store Registration</Text>
-          </View>
 
           <ScrollView
             style={styles.scrollView}
@@ -1294,25 +1294,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   // Form styles
-  formHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#fff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  backButton: {
-    padding: 8,
-    marginRight: 12,
-    marginLeft: -8,
-  },
-  formTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1a1a2e',
-  },
   keyboardAvoid: {
     flex: 1,
   },

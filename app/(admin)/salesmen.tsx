@@ -13,15 +13,16 @@ import {
   Platform,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAdmin, AdminSalesman } from '../../contexts/AdminContext';
+import { useAdmin, AdminSalesman, AdminDistribution } from '../../contexts/AdminContext';
 
 export default function SalesmenScreen() {
   const insets = useSafeAreaInsets();
-  const { salesmen, loading, refreshData, addSalesman, deleteSalesmen, updateSalesmanStatus } = useAdmin();
+  const { salesmen, distributions, loading, refreshData, addSalesman, deleteSalesmen, updateSalesmanStatus } = useAdmin();
   const [searchQuery, setSearchQuery] = useState('');
 
   // Selection mode state
@@ -30,13 +31,15 @@ export default function SalesmenScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
-  // Add Salesman Modal state
-  const [addModalVisible, setAddModalVisible] = useState(false);
+  // Add Salesman Form state
+  const [showRegisterForm, setShowRegisterForm] = useState(false);
   const [newSalesmanId, setNewSalesmanId] = useState('');
   const [newSalesmanName, setNewSalesmanName] = useState('');
   const [newSalesmanEmail, setNewSalesmanEmail] = useState('');
   const [newSalesmanPhone, setNewSalesmanPhone] = useState('');
   const [newSalesmanPin, setNewSalesmanPin] = useState('');
+  const [newSalesmanDistributionId, setNewSalesmanDistributionId] = useState('');
+  const [distModalVisible, setDistModalVisible] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
 
   const formatCurrency = (amount: number) => {
@@ -45,13 +48,13 @@ export default function SalesmenScreen() {
 
   const filteredSalesmen = searchQuery.trim()
     ? (() => {
-        const query = searchQuery.trim().toLowerCase();
-        return salesmen.filter(s =>
-          s.salesmanName.toLowerCase().includes(query) ||
-          s.salesmanId.toLowerCase().includes(query) ||
-          (s.email && s.email.toLowerCase().includes(query))
-        );
-      })()
+      const query = searchQuery.trim().toLowerCase();
+      return salesmen.filter(s =>
+        s.salesmanName.toLowerCase().includes(query) ||
+        s.salesmanId.toLowerCase().includes(query) ||
+        (s.email && s.email.toLowerCase().includes(query))
+      );
+    })()
     : salesmen;
 
   // Selection functions
@@ -141,6 +144,7 @@ export default function SalesmenScreen() {
     setNewSalesmanEmail('');
     setNewSalesmanPhone('');
     setNewSalesmanPin('');
+    setNewSalesmanDistributionId('');
   };
 
   const handleAddSalesman = async () => {
@@ -160,6 +164,10 @@ export default function SalesmenScreen() {
       Alert.alert('Error', 'PIN must be at least 4 digits');
       return;
     }
+    if (!newSalesmanDistributionId) {
+      Alert.alert('Error', 'Please select a distribution');
+      return;
+    }
 
     setIsAdding(true);
     try {
@@ -169,9 +177,10 @@ export default function SalesmenScreen() {
         email: newSalesmanEmail.trim() || undefined,
         phone: newSalesmanPhone.trim() || undefined,
         pin: newSalesmanPin.trim(),
+        distributionId: newSalesmanDistributionId,
       });
       Alert.alert('Success', 'Salesman added successfully');
-      setAddModalVisible(false);
+      setShowRegisterForm(false);
       resetAddForm();
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to add salesman. Please try again.');
@@ -296,6 +305,203 @@ export default function SalesmenScreen() {
     </TouchableOpacity>
   );
 
+  if (showRegisterForm) {
+    return (
+      <View style={styles.container}>
+        <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
+
+        {/* Header */}
+        <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
+          <View style={styles.headerRow}>
+            <TouchableOpacity onPress={() => { setShowRegisterForm(false); resetAddForm(); }} style={styles.headerIconBtn}>
+              <Ionicons name="arrow-back" size={24} color="#fff" />
+            </TouchableOpacity>
+            <View style={[styles.headerContent, { marginLeft: 12 }]}>
+              <Text style={styles.headerTitle}>Add New Salesman</Text>
+              <Text style={styles.headerSubtitle}>Create a new salesman account</Text>
+            </View>
+          </View>
+        </LinearGradient>
+
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.container}
+        >
+          <ScrollView contentContainerStyle={styles.formContent} showsVerticalScrollIndicator={false}>
+            <View style={styles.card}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Salesman ID *</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="id-card-outline" size={20} color="#666" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter unique salesman ID"
+                    placeholderTextColor="#999"
+                    value={newSalesmanId}
+                    onChangeText={setNewSalesmanId}
+                    autoCapitalize="none"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Full Name *</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="person-outline" size={20} color="#666" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter salesman name"
+                    placeholderTextColor="#999"
+                    value={newSalesmanName}
+                    onChangeText={setNewSalesmanName}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Distribution *</Text>
+                <TouchableOpacity
+                  style={styles.dropdownWrapper}
+                  onPress={() => setDistModalVisible(true)}
+                >
+                  <Ionicons name="business-outline" size={20} color="#666" />
+                  <Text style={[
+                    styles.dropdownText,
+                    !newSalesmanDistributionId && styles.dropdownPlaceholder
+                  ]}>
+                    {newSalesmanDistributionId
+                      ? distributions.find(d => d.id === newSalesmanDistributionId)?.name
+                      : 'Select Distribution'}
+                  </Text>
+                  <Ionicons name="chevron-down" size={20} color="#999" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Email (Optional)</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="mail-outline" size={20} color="#666" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter email address"
+                    placeholderTextColor="#999"
+                    value={newSalesmanEmail}
+                    onChangeText={setNewSalesmanEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Phone (Optional)</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="call-outline" size={20} color="#666" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter phone number"
+                    placeholderTextColor="#999"
+                    value={newSalesmanPhone}
+                    onChangeText={setNewSalesmanPhone}
+                    keyboardType="phone-pad"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>PIN *</Text>
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="lock-closed-outline" size={20} color="#666" />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter 4-6 digit PIN"
+                    placeholderTextColor="#999"
+                    value={newSalesmanPin}
+                    onChangeText={setNewSalesmanPin}
+                    keyboardType="number-pad"
+                    secureTextEntry
+                    maxLength={6}
+                  />
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.addButton, isAdding && styles.addButtonDisabled]}
+                onPress={handleAddSalesman}
+                disabled={isAdding}
+              >
+                {isAdding ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.addButtonText}>Add Salesman</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+
+        {/* Distribution Modal */}
+        <Modal
+          animationType="slide"
+          transparent={true}
+          visible={distModalVisible}
+          onRequestClose={() => setDistModalVisible(false)}
+          statusBarTranslucent={true}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContainer, { paddingBottom: insets.bottom || 20 }]}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Select Distribution</Text>
+                <TouchableOpacity onPress={() => setDistModalVisible(false)}>
+                  <Ionicons name="close" size={24} color="#666" />
+                </TouchableOpacity>
+              </View>
+              <FlatList
+                data={distributions.filter(d => d.isActive)}
+                keyExtractor={(item) => item.id}
+                contentContainerStyle={styles.modalListContent}
+                renderItem={({ item }) => (
+                  <TouchableOpacity
+                    style={[
+                      styles.modalListItem,
+                      newSalesmanDistributionId === item.id && styles.modalListItemActive
+                    ]}
+                    onPress={() => {
+                      setNewSalesmanDistributionId(item.id);
+                      setDistModalVisible(false);
+                    }}
+                  >
+                    <View style={[
+                      styles.modalIcon,
+                      newSalesmanDistributionId === item.id && styles.modalIconActive
+                    ]}>
+                      <Ionicons
+                        name="business"
+                        size={20}
+                        color={newSalesmanDistributionId === item.id ? '#fff' : '#666'}
+                      />
+                    </View>
+                    <Text style={[
+                      styles.modalItemText,
+                      newSalesmanDistributionId === item.id && styles.modalItemTextActive
+                    ]}>
+                      {item.name}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+                ListEmptyComponent={
+                  <View style={styles.modalEmptyState}>
+                    <Ionicons name="business-outline" size={48} color="#ccc" />
+                    <Text style={styles.emptyStateText}>No active distributions found</Text>
+                  </View>
+                }
+              />
+            </View>
+          </View>
+        </Modal>
+      </View>
+    );
+  }
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
@@ -331,7 +537,7 @@ export default function SalesmenScreen() {
             </View>
             <TouchableOpacity
               style={styles.headerAddBtn}
-              onPress={() => setAddModalVisible(true)}
+              onPress={() => setShowRegisterForm(true)}
             >
               <Ionicons name="add" size={24} color="#fff" />
             </TouchableOpacity>
@@ -386,109 +592,6 @@ export default function SalesmenScreen() {
           </View>
         }
       />
-
-      {/* Add Salesman Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={addModalVisible}
-        onRequestClose={() => {
-          setAddModalVisible(false);
-          resetAddForm();
-        }}
-        statusBarTranslucent={true}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.modalOverlay}
-        >
-          <View style={styles.addModalContainer}>
-            <View style={styles.addModalHeader}>
-              <Text style={styles.addModalTitle}>Add New Salesman</Text>
-              <TouchableOpacity onPress={() => {
-                setAddModalVisible(false);
-                resetAddForm();
-              }}>
-                <Ionicons name="close" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.addModalContent} showsVerticalScrollIndicator={false}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Salesman ID *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter unique salesman ID"
-                  placeholderTextColor="#999"
-                  value={newSalesmanId}
-                  onChangeText={setNewSalesmanId}
-                  autoCapitalize="none"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Full Name *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter salesman name"
-                  placeholderTextColor="#999"
-                  value={newSalesmanName}
-                  onChangeText={setNewSalesmanName}
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Email (Optional)</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter email address"
-                  placeholderTextColor="#999"
-                  value={newSalesmanEmail}
-                  onChangeText={setNewSalesmanEmail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Phone (Optional)</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter phone number"
-                  placeholderTextColor="#999"
-                  value={newSalesmanPhone}
-                  onChangeText={setNewSalesmanPhone}
-                  keyboardType="phone-pad"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>PIN *</Text>
-                <TextInput
-                  style={styles.modalInput}
-                  placeholder="Enter 4-6 digit PIN"
-                  placeholderTextColor="#999"
-                  value={newSalesmanPin}
-                  onChangeText={setNewSalesmanPin}
-                  keyboardType="number-pad"
-                  secureTextEntry
-                  maxLength={6}
-                />
-              </View>
-
-              <TouchableOpacity
-                style={[styles.addButton, isAdding && styles.addButtonDisabled]}
-                onPress={handleAddSalesman}
-                disabled={isAdding}
-              >
-                <Text style={styles.addButtonText}>
-                  {isAdding ? 'Adding...' : 'Add Salesman'}
-                </Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </View>
   );
 }
@@ -770,31 +873,22 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
-  addModalContainer: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '85%',
-  },
-  addModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e8ecf4',
-  },
-  addModalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1a1a2e',
-  },
-  addModalContent: {
+  formContent: {
     padding: 20,
+    paddingBottom: 40,
+  },
+  card: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
   },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 20,
   },
   inputLabel: {
     fontSize: 14,
@@ -802,15 +896,40 @@ const styles = StyleSheet.create({
     color: '#1a1a2e',
     marginBottom: 8,
   },
-  modalInput: {
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f5f7fa',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#e8ecf4',
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 14,
+    paddingLeft: 12,
+    fontSize: 15,
+    color: '#1a1a2e',
+  },
+  dropdownWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#f5f7fa',
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    fontSize: 15,
-    color: '#1a1a2e',
     borderWidth: 1,
     borderColor: '#e8ecf4',
+    gap: 12,
+  },
+  dropdownText: {
+    flex: 1,
+    fontSize: 15,
+    color: '#1a1a2e',
+  },
+  dropdownPlaceholder: {
+    color: '#999',
   },
   addButton: {
     backgroundColor: '#d32f2f',
@@ -818,7 +937,6 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
-    marginBottom: 20,
   },
   addButtonDisabled: {
     opacity: 0.6,
@@ -827,5 +945,72 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#fff',
+  },
+  // Distribution Modal Styles
+  modalContainer: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '80%',
+    width: '100%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1a1a2e',
+  },
+  modalListContent: {
+    padding: 20,
+  },
+  modalListItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginBottom: 8,
+    backgroundColor: '#f5f7fa',
+  },
+  modalListItemActive: {
+    backgroundColor: '#ffebee',
+    borderWidth: 1,
+    borderColor: '#d32f2f',
+  },
+  modalIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#e0e0e0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  modalIconActive: {
+    backgroundColor: '#d32f2f',
+  },
+  modalItemText: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  modalItemTextActive: {
+    color: '#d32f2f',
+  },
+  modalEmptyState: {
+    alignItems: 'center',
+    padding: 40,
+  },
+  emptyStateText: {
+    color: '#999',
+    marginTop: 10,
   },
 });

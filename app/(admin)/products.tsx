@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -59,6 +59,10 @@ const DEFAULT_CATEGORIES = [
   'Other',
 ];
 
+const formatCurrency = (amount: number) => {
+  return `Rs. ${amount.toLocaleString('en-IN')}`;
+};
+
 export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
   const { distributions } = useAdmin();
@@ -85,6 +89,11 @@ export default function ProductsScreen() {
   const [distModalVisible, setDistModalVisible] = useState(false);
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
   const [filterDistModalVisible, setFilterDistModalVisible] = useState(false);
+
+  // Selection state
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Get unique categories from existing products + default categories
   const existingCategories = [...new Set(products.map(p => p.category).filter(Boolean))];
@@ -130,10 +139,100 @@ export default function ProductsScreen() {
       }
     } catch (error) {
       console.error('Error in fetchProducts:', error);
+      Alert.alert('Error', 'Failed to fetch products');
     } finally {
       setLoading(false);
     }
   };
+
+  const toggleProductSelection = (productId: string) => {
+    setSelectedProducts((prev: Set<string>) => {
+      const newSet = new Set(prev);
+      if (newSet.has(productId)) {
+        newSet.delete(productId);
+      } else {
+        newSet.add(productId);
+      }
+      if (newSet.size === 0) {
+        setSelectionMode(false);
+      }
+      return newSet;
+    });
+  };
+
+  // Filter products using useMemo for performance and consistency
+  const filteredProducts = useMemo(() => {
+    let filtered = products;
+
+    if (filterDistributionId !== 'all') {
+      filtered = filtered.filter(p => p.distributionId === filterDistributionId);
+    }
+
+    if (selectedCategory !== 'all') {
+      filtered = filtered.filter(p => p.category === selectedCategory);
+    }
+
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toLowerCase();
+      filtered = filtered.filter(p =>
+        p.name.toLowerCase().includes(query) ||
+        p.productCode.toLowerCase().includes(query) ||
+        p.category.toLowerCase().includes(query)
+      );
+    }
+
+    return filtered;
+  }, [products, filterDistributionId, selectedCategory, searchQuery]);
+
+  const selectAllFiltered = () => {
+    const allIds = filteredProducts.map(p => p.id);
+    setSelectedProducts(new Set(allIds));
+    if (allIds.length > 0) {
+      setSelectionMode(true);
+    }
+  };
+
+  const clearSelection = () => {
+    setSelectedProducts(new Set());
+    setSelectionMode(false);
+  };
+
+  const handleDeleteSelected = () => {
+    if (selectedProducts.size === 0) return;
+
+    Alert.alert(
+      'Delete Products',
+      `Are you sure you want to delete ${selectedProducts.size} product${selectedProducts.size > 1 ? 's' : ''}? This action cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setIsDeleting(true);
+            try {
+              const { error } = await supabase
+                .from('products')
+                .delete()
+                .in('id', Array.from(selectedProducts));
+
+              if (error) throw error;
+
+              setProducts(prev => prev.filter(p => !selectedProducts.has(p.id)));
+              Alert.alert('Success', `${selectedProducts.size} product${selectedProducts.size > 1 ? 's' : ''} deleted successfully`);
+              clearSelection();
+            } catch (error) {
+              Alert.alert('Error', 'Failed to delete products. Please try again.');
+            } finally {
+              setIsDeleting(false);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const isSelected = (productId: string) => selectedProducts.has(productId);
 
   // Image picker
   const pickImage = async () => {
@@ -318,28 +417,35 @@ export default function ProductsScreen() {
     }
   };
 
-  // Filter products
-  let filteredProducts = products;
-
-  if (filterDistributionId !== 'all') {
-    filteredProducts = filteredProducts.filter(p => p.distributionId === filterDistributionId);
-  }
-
-  if (selectedCategory !== 'all') {
-    filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
-  }
-
-  if (searchQuery.trim()) {
-    const query = searchQuery.trim().toLowerCase();
-    filteredProducts = filteredProducts.filter(p =>
-      p.name.toLowerCase().includes(query) ||
-      p.productCode.toLowerCase().includes(query) ||
-      p.category.toLowerCase().includes(query)
-    );
-  }
-
   const renderProductCard = ({ item }: { item: Product }) => (
-    <View style={[styles.productCard, !item.isActive && styles.productCardInactive]}>
+    <TouchableOpacity
+      style={[
+        styles.productCard,
+        !item.isActive && styles.productCardInactive,
+        isSelected(item.id) && styles.productCardSelected
+      ]}
+      onPress={() => {
+        if (selectionMode) {
+          toggleProductSelection(item.id);
+        }
+      }}
+      onLongPress={() => {
+        if (!selectionMode) {
+          setSelectionMode(true);
+          toggleProductSelection(item.id);
+        }
+      }}
+      activeOpacity={selectionMode ? 0.7 : 0.9}
+    >
+      {selectionMode && (
+        <View style={styles.checkboxContainer}>
+          <View style={[styles.checkbox, isSelected(item.id) && styles.checkboxSelected]}>
+            {isSelected(item.id) && (
+              <Ionicons name="checkmark" size={14} color="#fff" />
+            )}
+          </View>
+        </View>
+      )}
       <View style={styles.productImageContainer}>
         {item.imageUrl ? (
           <Image source={{ uri: item.imageUrl }} style={styles.productImage} />
@@ -352,11 +458,13 @@ export default function ProductsScreen() {
       <View style={styles.productInfo}>
         <View style={styles.productHeader}>
           <Text style={styles.productName} numberOfLines={1}>{item.name}</Text>
-          <View style={[styles.statusBadge, item.isActive ? styles.activeBadge : styles.inactiveBadge]}>
-            <Text style={[styles.statusText, item.isActive ? styles.activeText : styles.inactiveText]}>
-              {item.isActive ? 'Active' : 'Inactive'}
-            </Text>
-          </View>
+          {!selectionMode && (
+            <View style={[styles.statusBadge, item.isActive ? styles.activeBadge : styles.inactiveBadge]}>
+              <Text style={[styles.statusText, item.isActive ? styles.activeText : styles.inactiveText]}>
+                {item.isActive ? 'Active' : 'Inactive'}
+              </Text>
+            </View>
+          )}
         </View>
         <Text style={styles.productCode}>{item.productCode}</Text>
         <View style={styles.productDetails}>
@@ -368,32 +476,34 @@ export default function ProductsScreen() {
             <Ionicons name="layers-outline" size={14} color="#666" />
             <Text style={styles.detailText}>Stock: {item.stock}</Text>
           </View>
-          {item.distributionId && (
-            <View style={styles.detailRow}>
-              <View style={styles.distributionBadge}>
-                <Ionicons name="business-outline" size={12} color="#0288d1" />
-                <Text style={styles.distributionText}>
-                  {distributions.find(d => d.id === item.distributionId)?.name || 'Unknown Dist.'}
-                </Text>
-              </View>
-            </View>
-          )}
         </View>
+        {item.distributionId && (
+          <View style={styles.detailRow}>
+            <View style={styles.distributionBadge}>
+              <Ionicons name="business-outline" size={12} color="#00796b" />
+              <Text style={styles.distributionText} numberOfLines={1}>
+                {distributions.find(d => d.id === item.distributionId)?.name || 'Unknown Dist.'}
+              </Text>
+            </View>
+          </View>
+        )}
         <View style={styles.productFooter}>
           <Text style={styles.productPrice}>{formatCurrency(item.price)}</Text>
-          <TouchableOpacity
-            style={[styles.toggleBtn, item.isActive ? styles.deactivateBtn : styles.activateBtn]}
-            onPress={() => toggleProductStatus(item)}
-          >
-            <Ionicons
-              name={item.isActive ? 'close-circle-outline' : 'checkmark-circle-outline'}
-              size={18}
-              color={item.isActive ? '#f44336' : '#4caf50'}
-            />
-          </TouchableOpacity>
+          {!selectionMode && (
+            <TouchableOpacity
+              style={[styles.toggleBtn, item.isActive ? styles.deactivateBtn : styles.activateBtn]}
+              onPress={() => toggleProductStatus(item)}
+            >
+              <Ionicons
+                name={item.isActive ? 'close-circle-outline' : 'checkmark-circle-outline'}
+                size={18}
+                color={item.isActive ? '#f44336' : '#4caf50'}
+              />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
@@ -402,18 +512,43 @@ export default function ProductsScreen() {
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
-        <View style={styles.headerRow}>
-          <View style={styles.headerContent}>
-            <Text style={styles.headerTitle}>Products</Text>
-            <Text style={styles.headerSubtitle}>{products.length} Total Products</Text>
+        {selectionMode ? (
+          <View style={styles.selectionHeader}>
+            <TouchableOpacity onPress={clearSelection} style={styles.headerActionBtn}>
+              <Ionicons name="close" size={24} color="#fff" />
+            </TouchableOpacity>
+            <Text style={styles.selectionCount}>{selectedProducts.size} Selected</Text>
+            <View style={styles.selectionActions}>
+              <TouchableOpacity onPress={selectAllFiltered} style={styles.headerActionBtn}>
+                <Ionicons name="checkmark-done" size={22} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleDeleteSelected}
+                style={[styles.headerActionBtn, styles.deleteBtn]}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Ionicons name="trash" size={20} color="#fff" />
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
-          <TouchableOpacity
-            style={styles.headerAddBtn}
-            onPress={() => setAddModalVisible(true)}
-          >
-            <Ionicons name="add" size={24} color="#fff" />
-          </TouchableOpacity>
-        </View>
+        ) : (
+          <View style={styles.headerRow}>
+            <View style={styles.headerContent}>
+              <Text style={styles.headerTitle}>Products</Text>
+              <Text style={styles.headerSubtitle}>{products.length} Total Products</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.headerAddBtn}
+              onPress={() => setAddModalVisible(true)}
+            >
+              <Ionicons name="add" size={24} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        )}
       </LinearGradient>
 
       {/* Search Bar */}
@@ -482,6 +617,7 @@ export default function ProductsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.productsList}
         showsVerticalScrollIndicator={false}
+        extraData={selectedProducts}
         refreshControl={
           <RefreshControl refreshing={loading} onRefresh={fetchProducts} colors={['#d32f2f']} />
         }
@@ -1492,5 +1628,57 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#999',
     marginTop: 12,
+  },
+  selectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    marginBottom: 8,
+  },
+  selectionCount: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#fff',
+  },
+  selectionActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerActionBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteBtn: {
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  productCardSelected: {
+    backgroundColor: '#ffebee',
+    borderWidth: 1,
+    borderColor: '#d32f2f',
+  },
+  checkboxContainer: {
+    marginRight: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#ccc',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+  },
+  checkboxSelected: {
+    backgroundColor: '#d32f2f',
+    borderColor: '#d32f2f',
   },
 });

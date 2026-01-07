@@ -39,6 +39,7 @@ export interface AdminOrder {
   totalAmount: number;
   status: OrderStatus;
   locationVerified: boolean;
+  distributionId: string | null;
   createdAt: string;
   date: string;
   time: string;
@@ -84,6 +85,7 @@ export interface NewSalesmanData {
   email?: string;
   phone?: string;
   pin?: string;
+  distributionId: string;
 }
 
 export interface NewOrderItem {
@@ -294,6 +296,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .select(`
           *,
           users!orders_user_id_fkey (salesman_id, salesman_name),
+          stores (distribution_id),
           order_items (
             *,
             products (name, product_code, price)
@@ -318,6 +321,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         totalAmount: order.total_amount,
         status: order.status,
         locationVerified: order.location_verified ?? true,
+        distributionId: order.stores?.distribution_id || null,
         createdAt: order.created_at,
         date: new Date(order.created_at).toLocaleDateString('en-GB', {
           day: 'numeric',
@@ -477,6 +481,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         ...prev,
         totalStores: prev.totalStores - storeIds.length,
       }));
+
+      // Refresh distribution counts
+      fetchDistributions();
     } catch (error) {
       console.error('Error deleting stores:', error);
       throw error;
@@ -505,6 +512,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         totalSalesmen: prev.totalSalesmen - salesmanIds.length,
         activeSalesmen: prev.activeSalesmen - activeCount,
       }));
+
+      // Refresh distribution counts
+      fetchDistributions();
     } catch (error) {
       console.error('Error deleting salesmen:', error);
       throw error;
@@ -581,6 +591,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         ...prev,
         totalStores: prev.totalStores + 1,
       }));
+
+      // Refresh distribution counts
+      fetchDistributions();
     } catch (error) {
       console.error('Error adding store:', error);
       throw error;
@@ -623,6 +636,17 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       if (error) throw error;
 
+      // Assign to distribution
+      const { error: distError } = await supabase
+        .from('user_distributions')
+        .insert([{
+          user_id: data.id,
+          distribution_id: salesmanData.distributionId,
+          is_default: true
+        }]);
+
+      if (distError) throw distError;
+
       // Update local state
       const newSalesman: AdminSalesman = {
         id: data.id,
@@ -645,6 +669,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         totalSalesmen: prev.totalSalesmen + 1,
         activeSalesmen: prev.activeSalesmen + 1,
       }));
+
+      // Refresh distribution counts
+      fetchDistributions();
     } catch (error) {
       console.error('Error adding salesman:', error);
       throw error;
@@ -720,6 +747,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         totalAmount: order.total_amount,
         status: order.status,
         locationVerified: order.location_verified,
+        distributionId: null, // Admin created orders might not have store info yet in this simplified flow
         createdAt: order.created_at,
         date: new Date(order.created_at).toLocaleDateString('en-GB', {
           day: 'numeric',

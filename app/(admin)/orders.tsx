@@ -26,7 +26,7 @@ const statusConfig = {
 
 export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
-  const { orders, salesmen, loading, refreshData, approveOrder, rejectOrder, getOrdersByStatus } = useAdmin();
+  const { orders, salesmen, distributions, loading, refreshData, approveOrder, rejectOrder, getOrdersByStatus } = useAdmin();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<OrderStatus | 'all'>('all');
   const [selectedSalesman, setSelectedSalesman] = useState<string | 'all'>('all');
@@ -34,6 +34,8 @@ export default function OrdersScreen() {
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [salesmanModalVisible, setSalesmanModalVisible] = useState(false);
   const [salesmanSearchQuery, setSalesmanSearchQuery] = useState('');
+  const [filterDistributionId, setFilterDistributionId] = useState<string>('all');
+  const [distFilterModalVisible, setDistFilterModalVisible] = useState(false);
 
   // Get selected salesman name for display
   const getSelectedSalesmanName = () => {
@@ -45,9 +47,9 @@ export default function OrdersScreen() {
   // Filter salesmen by search query
   const filteredSalesmen = salesmanSearchQuery.trim()
     ? salesmen.filter(s =>
-        s.salesmanName.toLowerCase().includes(salesmanSearchQuery.toLowerCase()) ||
-        s.salesmanId.toLowerCase().includes(salesmanSearchQuery.toLowerCase())
-      )
+      s.salesmanName.toLowerCase().includes(salesmanSearchQuery.toLowerCase()) ||
+      s.salesmanId.toLowerCase().includes(salesmanSearchQuery.toLowerCase())
+    )
     : salesmen;
 
   const formatCurrency = (amount: number) => {
@@ -105,6 +107,11 @@ export default function OrdersScreen() {
     filteredOrders = filteredOrders.filter(o => o.salesmanId === selectedSalesman);
   }
 
+  // Filter by distribution
+  if (filterDistributionId !== 'all') {
+    filteredOrders = filteredOrders.filter(o => o.distributionId === filterDistributionId);
+  }
+
   // Filter by search query
   if (searchQuery.trim()) {
     const query = searchQuery.trim().toLowerCase();
@@ -142,6 +149,14 @@ export default function OrdersScreen() {
             <View style={styles.storeDetails}>
               <Text style={styles.storeName}>{item.storeName}</Text>
               <Text style={styles.salesmanName}>by {item.salesmanName}</Text>
+              {item.distributionId && (
+                <View style={styles.distributionBadgeMini}>
+                  <Ionicons name="business-outline" size={10} color="#00796b" />
+                  <Text style={styles.distributionTextMini} numberOfLines={1}>
+                    {distributions.find((d: any) => d.id === item.distributionId)?.name || 'Unknown'}
+                  </Text>
+                </View>
+              )}
             </View>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: config.bg }]}>
@@ -237,22 +252,47 @@ export default function OrdersScreen() {
 
       {/* Search and Filter */}
       <View style={styles.filterRow}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search" size={18} color="#999" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search orders..."
-            placeholderTextColor="#999"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCapitalize="none"
-          />
-          {searchQuery.trim().length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color="#999" />
-            </TouchableOpacity>
-          )}
+        <View style={styles.filterControls}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={18} color="#999" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search orders..."
+              placeholderTextColor="#999"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoCapitalize="none"
+            />
+            {searchQuery.trim().length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Ionicons name="close-circle" size={18} color="#999" />
+              </TouchableOpacity>
+            )}
+          </View>
+          <TouchableOpacity
+            style={[styles.distFilterBtn, filterDistributionId !== 'all' && styles.distFilterBtnActive]}
+            onPress={() => setDistFilterModalVisible(true)}
+          >
+            <Ionicons
+              name="business"
+              size={20}
+              color={filterDistributionId !== 'all' ? '#fff' : '#d32f2f'}
+            />
+          </TouchableOpacity>
         </View>
+
+        {filterDistributionId !== 'all' && (
+          <View style={styles.activeFilterContainer}>
+            <Text style={styles.activeFilterText}>
+              Distribution: <Text style={styles.activeFilterName}>
+                {distributions.find((d: any) => d.id === filterDistributionId)?.name || 'Unknown'}
+              </Text>
+            </Text>
+            <TouchableOpacity onPress={() => setFilterDistributionId('all')}>
+              <Ionicons name="close-circle" size={16} color="#d32f2f" />
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       {/* Salesman Filter Dropdown */}
@@ -530,6 +570,59 @@ export default function OrdersScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Distribution Filter Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={distFilterModalVisible}
+        onRequestClose={() => setDistFilterModalVisible(false)}
+        statusBarTranslucent={true}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setDistFilterModalVisible(false)}
+        >
+          <View style={styles.simpleModalContent}>
+            <View style={styles.simpleModalHeader}>
+              <Text style={styles.simpleModalTitle}>Filter by Distribution</Text>
+              <TouchableOpacity onPress={() => setDistFilterModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 400 }}>
+              <TouchableOpacity
+                style={[styles.simpleModalListItem, filterDistributionId === 'all' && styles.simpleModalListItemActive]}
+                onPress={() => {
+                  setFilterDistributionId('all');
+                  setDistFilterModalVisible(false);
+                }}
+              >
+                <Text style={[styles.simpleModalItemText, filterDistributionId === 'all' && styles.simpleModalItemTextActive]}>
+                  All Distributions
+                </Text>
+                {filterDistributionId === 'all' && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
+              </TouchableOpacity>
+              {distributions.map(dist => (
+                <TouchableOpacity
+                  key={dist.id}
+                  style={[styles.simpleModalListItem, filterDistributionId === dist.id && styles.simpleModalListItemActive]}
+                  onPress={() => {
+                    setFilterDistributionId(dist.id);
+                    setDistFilterModalVisible(false);
+                  }}
+                >
+                  <Text style={[styles.simpleModalItemText, filterDistributionId === dist.id && styles.simpleModalItemTextActive]}>
+                    {dist.name}
+                  </Text>
+                  {filterDistributionId === dist.id && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -611,6 +704,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   searchBox: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
@@ -623,6 +717,51 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 2,
     gap: 10,
+  },
+  filterControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  distFilterBtn: {
+    width: 44,
+    height: 44,
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  distFilterBtnActive: {
+    backgroundColor: '#d32f2f',
+  },
+  activeFilterContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginTop: 12,
+    alignSelf: 'flex-start',
+    gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  activeFilterText: {
+    fontSize: 13,
+    color: '#666',
+  },
+  activeFilterName: {
+    fontWeight: '700',
+    color: '#d32f2f',
   },
   searchInput: {
     flex: 1,
@@ -1076,5 +1215,62 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#fff',
+  },
+  simpleModalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 20,
+    width: '100%',
+  },
+  simpleModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  simpleModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1a1a2e',
+  },
+  simpleModalListItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f9f9f9',
+  },
+  simpleModalListItemActive: {
+    backgroundColor: '#fff5f5',
+  },
+  simpleModalItemText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  simpleModalItemTextActive: {
+    color: '#d32f2f',
+    fontWeight: '600',
+  },
+  distributionBadgeMini: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#e0f2f1',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    gap: 3,
+    borderWidth: 1,
+    borderColor: '#b2dfdb',
+  },
+  distributionTextMini: {
+    fontSize: 9,
+    color: '#00796b',
+    fontWeight: '700',
   },
 });

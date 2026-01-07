@@ -43,10 +43,13 @@ export default function DistributionsScreen() {
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const filteredDistributions = searchQuery.trim()
-        ? distributions.filter(d =>
-            d.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            d.code.toLowerCase().includes(searchQuery.toLowerCase())
-        )
+        ? distributions.filter(d => {
+            const query = searchQuery.trim().toLowerCase();
+            return (
+                d.name.toLowerCase().includes(query) ||
+                d.code.toLowerCase().includes(query)
+            );
+        })
         : distributions;
 
     const resetForm = () => {

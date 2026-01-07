@@ -33,6 +33,7 @@ interface Product {
   stock: number;
   isActive: boolean;
   createdAt: string;
+  distributionId: string;
 }
 
 interface NewProductData {
@@ -65,6 +66,7 @@ export default function ProductsScreen() {
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [filterDistributionId, setFilterDistributionId] = useState<string>('all');
 
   // Add Product Modal state
   const [addModalVisible, setAddModalVisible] = useState(false);
@@ -82,6 +84,7 @@ export default function ProductsScreen() {
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [distModalVisible, setDistModalVisible] = useState(false);
   const [categorySearchQuery, setCategorySearchQuery] = useState('');
+  const [filterDistModalVisible, setFilterDistModalVisible] = useState(false);
 
   // Get unique categories from existing products + default categories
   const existingCategories = [...new Set(products.map(p => p.category).filter(Boolean))];
@@ -121,6 +124,7 @@ export default function ProductsScreen() {
           stock: product.stock || 0,
           isActive: product.is_active,
           createdAt: product.created_at,
+          distributionId: product.distribution_id,
         }));
         setProducts(mappedProducts);
       }
@@ -219,6 +223,7 @@ export default function ProductsScreen() {
         stock: data.stock || 0,
         isActive: data.is_active,
         createdAt: data.created_at,
+        distributionId: data.distribution_id,
       };
 
       setProducts(prev => [newProduct, ...prev]);
@@ -316,6 +321,10 @@ export default function ProductsScreen() {
   // Filter products
   let filteredProducts = products;
 
+  if (filterDistributionId !== 'all') {
+    filteredProducts = filteredProducts.filter(p => p.distributionId === filterDistributionId);
+  }
+
   if (selectedCategory !== 'all') {
     filteredProducts = filteredProducts.filter(p => p.category === selectedCategory);
   }
@@ -359,6 +368,16 @@ export default function ProductsScreen() {
             <Ionicons name="layers-outline" size={14} color="#666" />
             <Text style={styles.detailText}>Stock: {item.stock}</Text>
           </View>
+          {item.distributionId && (
+            <View style={styles.detailRow}>
+              <View style={styles.distributionBadge}>
+                <Ionicons name="business-outline" size={12} color="#0288d1" />
+                <Text style={styles.distributionText}>
+                  {distributions.find(d => d.id === item.distributionId)?.name || 'Unknown Dist.'}
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
         <View style={styles.productFooter}>
           <Text style={styles.productPrice}>{formatCurrency(item.price)}</Text>
@@ -415,7 +434,25 @@ export default function ProductsScreen() {
             </TouchableOpacity>
           )}
         </View>
+        <TouchableOpacity
+          style={styles.filterBtn}
+          onPress={() => setFilterDistModalVisible(true)}
+        >
+          <Ionicons name="filter" size={20} color="#fff" />
+        </TouchableOpacity>
       </View>
+
+      {/* Active Filter Badge */}
+      {filterDistributionId !== 'all' && (
+        <View style={styles.activeFilterContainer}>
+          <Text style={styles.activeFilterText}>
+            Filtering by: {distributions.find(d => d.id === filterDistributionId)?.name}
+          </Text>
+          <TouchableOpacity onPress={() => setFilterDistributionId('all')}>
+            <Ionicons name="close-circle" size={16} color="#d32f2f" />
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Category Filter */}
       <View style={styles.categoryWrapper}>
@@ -804,7 +841,61 @@ export default function ProductsScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+
+      {/* Distribution Filter Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={filterDistModalVisible}
+        onRequestClose={() => setFilterDistModalVisible(false)}
+        statusBarTranslucent={true}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setFilterDistModalVisible(false)}
+        >
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Filter by Distribution</Text>
+              <TouchableOpacity onPress={() => setFilterDistModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 400 }}>
+              <TouchableOpacity
+                style={[styles.modalListItem, filterDistributionId === 'all' && styles.modalListItemActive]}
+                onPress={() => {
+                  setFilterDistributionId('all');
+                  setFilterDistModalVisible(false);
+                }}
+              >
+                <Text style={[styles.modalItemText, filterDistributionId === 'all' && styles.modalItemTextActive]}>
+                  All Distributions
+                </Text>
+                {filterDistributionId === 'all' && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
+              </TouchableOpacity>
+              {distributions.map(dist => (
+                <TouchableOpacity
+                  key={dist.id}
+                  style={[styles.modalListItem, filterDistributionId === dist.id && styles.modalListItemActive]}
+                  onPress={() => {
+                    setFilterDistributionId(dist.id);
+                    setFilterDistModalVisible(false);
+                  }}
+                >
+                  <Text style={[styles.modalItemText, filterDistributionId === dist.id && styles.modalItemTextActive]}>
+                    {dist.name}
+                  </Text>
+                  {filterDistributionId === dist.id && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+    </View >
   );
 }
 
@@ -847,8 +938,12 @@ const styles = StyleSheet.create({
   searchWrapper: {
     paddingHorizontal: 16,
     paddingTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
   searchBox: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fff',
@@ -989,6 +1084,25 @@ const styles = StyleSheet.create({
   detailText: {
     fontSize: 12,
     color: '#666',
+  },
+  detailRow: {
+    width: '100%',
+    marginTop: 4,
+  },
+  distributionBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#e1f5fe',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    alignSelf: 'flex-start',
+    gap: 4,
+  },
+  distributionText: {
+    fontSize: 10,
+    color: '#0288d1',
+    fontWeight: '500',
   },
   productFooter: {
     flexDirection: 'row',
@@ -1232,9 +1346,82 @@ const styles = StyleSheet.create({
   },
   categorySearchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
+  },
+  // Filter Styles
+  filterBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#d32f2f',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  activeFilterContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffebee',
+    marginHorizontal: 20,
+    marginBottom: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+    gap: 8,
+  },
+  activeFilterText: {
+    color: '#c62828',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  modalContent: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '60%',
+    paddingBottom: 20,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
     color: '#1a1a2e',
   },
+
+  modalListItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f5f7fa',
+  },
+  modalListItemActive: {
+    backgroundColor: '#fff0f0',
+  },
+  modalItemText: {
+    fontSize: 16,
+    color: '#333',
+  },
+  modalItemTextActive: {
+    color: '#d32f2f',
+    fontWeight: '600',
+  },
+
   addCategoryItem: {
     flexDirection: 'row',
     alignItems: 'center',

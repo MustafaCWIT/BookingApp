@@ -148,6 +148,7 @@ interface AdminContextType {
   addDistribution: (data: NewDistributionData) => Promise<void>;
   updateDistribution: (id: string, data: Partial<NewDistributionData>) => Promise<void>;
   toggleDistributionStatus: (id: string, isActive: boolean) => Promise<void>;
+  deleteDistribution: (id: string) => Promise<void>;
   getDistributionUsers: (distributionId: string) => Promise<DistributionUser[]>;
   assignUserToDistribution: (userId: string, distributionId: string) => Promise<void>;
   removeUserFromDistribution: (id: string) => Promise<void>;
@@ -882,6 +883,30 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const deleteDistribution = async (id: string) => {
+    try {
+      // Check for dependencies first (could be done via RLS/Foreign Keys, but good to be explicit for UI feedback)
+      const dist = distributions.find(d => d.id === id);
+      if (dist) {
+        if (dist.userCount > 0 || dist.storeCount > 0 || dist.productCount > 0) {
+          throw new Error(`Cannot delete distribution. It has ${dist.userCount} users, ${dist.storeCount} stores, and ${dist.productCount} products associated with it.`);
+        }
+      }
+
+      const { error } = await supabase
+        .from('distributions')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      setDistributions(prev => prev.filter(d => d.id !== id));
+    } catch (error) {
+      console.error('Error deleting distribution:', error);
+      throw error;
+    }
+  };
+
   const getDistributionUsers = async (distributionId: string): Promise<DistributionUser[]> => {
     try {
       const { data, error } = await supabase
@@ -1015,6 +1040,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         addDistribution,
         updateDistribution,
         toggleDistributionStatus,
+        deleteDistribution,
         getDistributionUsers,
         assignUserToDistribution,
         removeUserFromDistribution,

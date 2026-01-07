@@ -13,6 +13,7 @@ import {
     Platform,
     ScrollView,
     Alert,
+    ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,7 +24,7 @@ import { useRouter } from 'expo-router';
 export default function DistributionsScreen() {
     const insets = useSafeAreaInsets();
     const router = useRouter();
-    const { distributions, loading, refreshData, addDistribution, updateDistribution, toggleDistributionStatus } = useAdmin();
+    const { distributions, loading, refreshData, addDistribution, updateDistribution, toggleDistributionStatus, deleteDistribution } = useAdmin();
     const [searchQuery, setSearchQuery] = useState('');
 
     // Edit/Add State
@@ -39,6 +40,7 @@ export default function DistributionsScreen() {
 
     // Status updating state
     const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const filteredDistributions = searchQuery.trim()
         ? distributions.filter(d =>
@@ -140,6 +142,31 @@ export default function DistributionsScreen() {
         );
     };
 
+    const handleDelete = (dist: AdminDistribution) => {
+        Alert.alert(
+            'Delete Distribution',
+            `Are you sure you want to delete ${dist.name}?\n\nThis cannot be undone and is only possible if there are no users, stores, or products linked to it.`,
+            [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                    text: 'Delete',
+                    style: 'destructive',
+                    onPress: async () => {
+                        setDeletingId(dist.id);
+                        try {
+                            await deleteDistribution(dist.id);
+                            Alert.alert('Success', 'Distribution deleted successfully');
+                        } catch (error: any) {
+                            Alert.alert('Cannot Delete', error.message);
+                        } finally {
+                            setDeletingId(null);
+                        }
+                    },
+                },
+            ]
+        );
+    };
+
     const renderDistributionCard = ({ item }: { item: AdminDistribution }) => (
         <TouchableOpacity
             style={styles.card}
@@ -219,6 +246,21 @@ export default function DistributionsScreen() {
                         <Text style={[styles.actionBtnText, { color: item.isActive ? '#f44336' : '#4caf50' }]}>
                             {updatingStatusId === item.id ? 'Updating...' : (item.isActive ? 'Deactivate' : 'Activate')}
                         </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.actionBtn, styles.deleteBtn]}
+                        onPress={(e) => {
+                            e.stopPropagation();
+                            handleDelete(item);
+                        }}
+                        disabled={deletingId === item.id}
+                    >
+                        {deletingId === item.id ? (
+                            <ActivityIndicator size="small" color="#f44336" />
+                        ) : (
+                            <Ionicons name="trash-outline" size={20} color="#f44336" />
+                        )}
                     </TouchableOpacity>
                 </View>
             </View>
@@ -542,6 +584,10 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '600',
         color: '#1a73e8',
+    },
+    deleteBtn: {
+        backgroundColor: '#ffebee',
+        maxWidth: 50,
     },
     emptyState: {
         alignItems: 'center',

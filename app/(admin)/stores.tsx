@@ -17,6 +17,7 @@ import {
   Image,
   Keyboard,
   Modal,
+  Linking,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
@@ -202,9 +203,23 @@ export default function StoresScreen() {
         setLocationError('Location permission denied');
         Alert.alert(
           'Location Permission Required',
-          'Please enable location access to register a store.',
+          'Please enable location access to register a store with accurate location. You can continue without it but map features may be limited.',
           [
-            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Cancel',
+              style: 'cancel',
+              onPress: () => setShowRegisterForm(false)
+            },
+            {
+              text: 'Continue Anyway',
+              onPress: () => {
+                setLocationError('');
+                setIsLoadingLocation(false);
+                setLatitude(0.0);
+                setLongitude(0.0);
+                if (!capturedAddress) setCapturedAddress('Location not captured');
+              }
+            },
             { text: 'Retry', onPress: requestLocationAndCapture },
           ]
         );
@@ -217,8 +232,25 @@ export default function StoresScreen() {
         setLocationError('Location services disabled');
         Alert.alert(
           'Location Services Disabled',
-          'Please enable location services in your device settings to continue.',
-          [{ text: 'OK' }]
+          'Please enable location services for accurate store location. You can continue without it.',
+          [
+            {
+              text: 'Cancel',
+              style: 'cancel',
+              onPress: () => setShowRegisterForm(false)
+            },
+            {
+              text: 'Continue Anyway',
+              onPress: () => {
+                setLocationError('');
+                setIsLoadingLocation(false);
+                setLatitude(0.0);
+                setLongitude(0.0);
+                if (!capturedAddress) setCapturedAddress('Location not captured');
+              }
+            },
+            { text: 'Settings', onPress: () => Platform.OS === 'ios' ? Linking.openURL('app-settings:') : Linking.openSettings() }
+          ]
         );
         setIsLoadingLocation(false);
         return;
@@ -237,9 +269,23 @@ export default function StoresScreen() {
       setLocationError('Failed to get location');
       Alert.alert(
         'Location Error',
-        'Unable to get your location. Please ensure location services are enabled and try again.',
+        'Unable to get your location. You can try again or continue without accurate location.',
         [
-          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Cancel',
+            style: 'cancel',
+            onPress: () => setShowRegisterForm(false)
+          },
+          {
+            text: 'Continue Anyway',
+            onPress: () => {
+              setLocationError('');
+              setIsLoadingLocation(false);
+              setLatitude(0.0);
+              setLongitude(0.0);
+              if (!capturedAddress) setCapturedAddress('Location not captured');
+            }
+          },
           { text: 'Retry', onPress: requestLocationAndCapture },
         ]
       );
@@ -667,12 +713,12 @@ export default function StoresScreen() {
                     <Text style={{ fontSize: 10, color: '#4caf50', marginLeft: 4, fontWeight: '600' }}>AUTO-DETECTED</Text>
                   </View>
                 </View>
-                <View style={[styles.inputWrapper, { backgroundColor: '#fff5f5', borderColor: '#ffcdd2' }]}>
-                  <Ionicons name="location" size={20} color="#d32f2f" />
+                <View style={styles.inputWrapper}>
+                  <Ionicons name="location" size={20} color="#666" />
                   <TextInput
-                    style={[styles.input, { color: '#b71c1c', height: 'auto', minHeight: 45 }]}
+                    style={[styles.input, { height: 'auto', minHeight: 45 }]}
                     placeholder="Captured address will appear here"
-                    placeholderTextColor="#ef9a9a"
+                    placeholderTextColor="#999"
                     value={capturedAddress}
                     onChangeText={setCapturedAddress}
                     onEndEditing={() => updateCoordsFromAddress(capturedAddress)}
@@ -680,7 +726,7 @@ export default function StoresScreen() {
                   />
                   {capturedAddress.length > 0 && (
                     <TouchableOpacity onPress={() => setCapturedAddress('')} style={{ padding: 4 }}>
-                      <Ionicons name="close-circle" size={16} color="#ef9a9a" />
+                      <Ionicons name="close-circle" size={16} color="#999" />
                     </TouchableOpacity>
                   )}
                 </View>

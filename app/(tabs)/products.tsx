@@ -25,6 +25,8 @@ import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/l
 import { useStores, Store } from '../../contexts/StoresContext';
 import { useProducts } from '../../contexts/ProductsContext';
 import { StoreImage } from '../../components/StoreImage';
+import { useDistributions } from '../../contexts/DistributionsContext';
+import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
 
 const { width, height } = Dimensions.get('window');
 
@@ -49,7 +51,9 @@ const ProductSelectionScreen = () => {
   const [productSearch, setProductSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [cartVisible, setCartVisible] = useState(false);
+  const [distributionModalVisible, setDistributionModalVisible] = useState(false);
   const cartAnimation = useRef(new Animated.Value(0)).current;
+  const { selectedDistribution, selectDistribution, distributions } = useDistributions();
 
   // Hide bottom tab bar when modals are open
   useEffect(() => {
@@ -629,8 +633,26 @@ const ProductSelectionScreen = () => {
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>New Order</Text>
         </View>
+        <DistributionBadge onPress={() => setDistributionModalVisible(true)} hideArrow={true} />
         {selectedStore && renderStoreSelector()}
       </LinearGradient>
+
+      {/* Distribution Selector Modal */}
+      <DistributionSelector
+        visible={distributionModalVisible}
+        onClose={() => setDistributionModalVisible(false)}
+        distributions={distributions}
+        selectedDistributionId={selectedDistribution?.id}
+        onSelect={(dist) => {
+          selectDistribution(dist);
+          setDistributionModalVisible(false);
+          // Clear selected store when distribution changes
+          if (selectedStore) {
+            setSelectedStore(null);
+            clearCart();
+          }
+        }}
+      />
 
       {/* Product Search & Categories */}
       {selectedStore && (

@@ -23,6 +23,7 @@ import { useRouter, useNavigation } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrders, OrderStatus, Order } from '../../contexts/OrdersContext';
 import { useCart, Product } from '../../contexts/CartContext';
+import { useDistributions } from '../../contexts/DistributionsContext';
 import * as Location from 'expo-location';
 import { isWithinRadius, formatDistance, calculateDistance } from '../../utils/locationUtils';
 import { useStores, Store } from '../../contexts/StoresContext';
@@ -51,6 +52,7 @@ export default function HomeScreen() {
   const { clearCart, addToCart, cart, updateCartItem, removeFromCart, getCartTotal } = useCart();
   const { getAllStores } = useStores();
   const { products } = useProducts();
+  const { distributions, selectedDistribution, selectDistribution } = useDistributions();
   const stores = getAllStores();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | OrderStatus>('all');
@@ -405,103 +407,107 @@ export default function HomeScreen() {
     const config = statusConfig[item.status];
     // Find store to get image
     const store = stores.find(s => s.name === item.storeName && s.address === item.storeAddress);
+    // Find distribution name
+    const distribution = distributions.find((d: any) => d.id === item.distributionId);
 
     return (
-      <TouchableOpacity style={styles.orderCard} activeOpacity={0.7}>
+      <TouchableOpacity
+        style={styles.orderCard}
+        activeOpacity={0.7}
+        onPress={() => handleViewOrder(item)}
+      >
         <View style={styles.orderHeader}>
           <View style={styles.storeInfo}>
             <View style={styles.storeIconContainer}>
               {store?.imageUrl ? (
                 <StoreImage uri={store.imageUrl} style={styles.storeIconImage} />
               ) : (
-                <Ionicons name="storefront" size={22} color="#1a73e8" />
+                <Ionicons name="storefront" size={18} color="#1a73e8" />
               )}
             </View>
             <View style={styles.storeDetails}>
-              <Text style={styles.storeName}>{item.storeName}</Text>
+              <View style={styles.storeHeaderRow}>
+                <Text style={styles.storeName} numberOfLines={1}>{item.storeName}</Text>
+                <View style={[styles.statusBadgeSmall, { backgroundColor: config.bg }]}>
+                  <Text style={[styles.statusTextSmall, { color: config.color }]}>{config.label}</Text>
+                </View>
+              </View>
               <View style={styles.addressRow}>
-                <Ionicons name="location-outline" size={12} color="#888" />
-                <Text style={styles.storeAddress}>{item.storeAddress}</Text>
+                <Ionicons name="location-outline" size={10} color="#888" />
+                <Text style={styles.storeAddress} numberOfLines={1}>{item.storeAddress}</Text>
               </View>
             </View>
           </View>
-          <View style={[styles.statusBadge, { backgroundColor: config.bg }]}>
-            <Ionicons name={config.icon as any} size={12} color={config.color} />
-            <Text style={[styles.statusText, { color: config.color }]}>{config.label}</Text>
-          </View>
         </View>
 
-        <View style={styles.orderDivider} />
+        <View style={styles.orderMetaRow}>
+          <View style={styles.orderIdBadge}>
+            <Text style={styles.orderIdText}>Order #{item.numericId}</Text>
+          </View>
+          {distribution && (
+            <View style={styles.distBadge}>
+              <Ionicons name="business" size={10} color="#666" />
+              <Text style={styles.distText}>{distribution.name}</Text>
+            </View>
+          )}
+        </View>
 
-        <View style={styles.orderDetails}>
-          <View style={styles.detailItem}>
-            <Ionicons name="finger-print-outline" size={16} color="#1a73e8" />
-            <Text style={[styles.detailText, { fontWeight: '700', color: '#1a73e8' }]}>Order #{item.numericId}</Text>
+        <View style={styles.orderDetailsSmall}>
+          <View style={styles.detailItemSmall}>
+            <Ionicons name="cube-outline" size={12} color="#666" />
+            <Text style={styles.detailTextSmallContent}>{item.itemsCount} Items</Text>
           </View>
-          <View style={styles.detailItem}>
-            <Ionicons name="cube-outline" size={16} color="#666" />
-            <Text style={styles.detailText}>{item.itemsCount} Items</Text>
+          <View style={styles.detailItemSmall}>
+            <Ionicons name="time-outline" size={12} color="#666" />
+            <Text style={styles.detailTextSmallContent}>{item.date} • {item.time}</Text>
           </View>
-          <View style={styles.detailItem}>
-            <Ionicons name="calendar-outline" size={16} color="#666" />
-            <Text style={styles.detailText}>{item.date}</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <Ionicons name="time-outline" size={16} color="#666" />
-            <Text style={styles.detailText}>{item.time}</Text>
+          <View style={styles.priceContainer}>
+            <Text style={styles.totalAmountSmall}>{formatCurrency(item.totalAmount)}</Text>
           </View>
         </View>
 
         {/* Location verification warning */}
         {!item.locationVerified && (
-          <View style={styles.locationWarning}>
-            <Ionicons name="warning" size={14} color="#ff9800" />
-            <Text style={styles.locationWarningText}>Not verified at store location</Text>
+          <View style={styles.locationWarningSmall}>
+            <Ionicons name="warning" size={12} color="#ff9800" />
+            <Text style={styles.locationWarningTextSmall}>Not verified at store location</Text>
           </View>
         )}
 
-        <View style={styles.orderFooter}>
-          <Text style={styles.totalLabel}>Total Amount</Text>
-          <Text style={styles.totalAmount}>{formatCurrency(item.totalAmount)}</Text>
-        </View>
-
-        <View style={styles.cardActions}>
+        <View style={styles.cardActionsSmall}>
           {(item.status === 'draft' || item.status === 'rejected') && (
             <TouchableOpacity
-              style={styles.actionBtn}
+              style={[styles.miniActionBtn, { backgroundColor: '#e3f2fd' }]}
               onPress={() => handleEditOrder(item)}
             >
-              <Ionicons name="create-outline" size={20} color="#1a73e8" />
-            </TouchableOpacity>
-          )}
-          <TouchableOpacity
-            style={styles.actionBtn}
-            onPress={() => handleViewOrder(item)}
-          >
-            <Ionicons name="eye-outline" size={20} color="#666" />
-          </TouchableOpacity>
-          {item.status !== 'approved' && (
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.deleteBtn]}
-              onPress={() => handleDeleteOrder(item.id)}
-            >
-              <Ionicons name="trash-outline" size={20} color="#ff5252" />
+              <Ionicons name="create-outline" size={16} color="#1a73e8" />
+              <Text style={styles.miniActionText}>Edit</Text>
             </TouchableOpacity>
           )}
           {item.status === 'draft' && (
             <TouchableOpacity
-              style={[styles.actionBtn, styles.submitBtn]}
+              style={[styles.miniActionBtn, { backgroundColor: '#1a73e8' }]}
               onPress={() => handleSubmitOrder(item.id)}
             >
-              <Ionicons name="checkmark-circle" size={20} color="#fff" />
+              <Ionicons name="checkmark-circle" size={16} color="#fff" />
+              <Text style={[styles.miniActionText, { color: '#fff' }]}>Submit</Text>
             </TouchableOpacity>
           )}
           {item.status === 'rejected' && (
             <TouchableOpacity
-              style={[styles.actionBtn, styles.resubmitBtn]}
+              style={[styles.miniActionBtn, { backgroundColor: '#ff9800' }]}
               onPress={() => handleResubmitOrder(item.id)}
             >
-              <Ionicons name="refresh" size={20} color="#fff" />
+              <Ionicons name="refresh" size={16} color="#fff" />
+              <Text style={[styles.miniActionText, { color: '#fff' }]}>Resubmit</Text>
+            </TouchableOpacity>
+          )}
+          {item.status !== 'approved' && (
+            <TouchableOpacity
+              style={[styles.miniActionBtn, { backgroundColor: '#ffebee' }]}
+              onPress={() => handleDeleteOrder(item.id)}
+            >
+              <Ionicons name="trash-outline" size={16} color="#ff5252" />
             </TouchableOpacity>
           )}
         </View>
@@ -689,6 +695,12 @@ export default function HomeScreen() {
                         <Text style={styles.modalValue}>#{(selectedOrder as any).numericId || orders.length - orders.findIndex(o => o.id === selectedOrder.id)}</Text>
                       </View>
                       <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Distribution:</Text>
+                        <Text style={styles.modalValue}>
+                          {distributions.find((d: any) => d.id === selectedOrder.distributionId)?.name || 'N/A'}
+                        </Text>
+                      </View>
+                      <View style={styles.modalRow}>
                         <Text style={styles.modalLabel}>Date:</Text>
                         <Text style={styles.modalValue}>{selectedOrder.date}</Text>
                       </View>
@@ -868,6 +880,12 @@ export default function HomeScreen() {
       <DistributionSelector
         visible={distributionModalVisible}
         onClose={() => setDistributionModalVisible(false)}
+        distributions={distributions}
+        selectedDistributionId={selectedDistribution?.id}
+        onSelect={(dist) => {
+          selectDistribution(dist);
+          setDistributionModalVisible(false);
+        }}
       />
     </KeyboardAvoidingView>
   );
@@ -1085,19 +1103,21 @@ const styles = StyleSheet.create({
   },
   orderCard: {
     backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 14,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 12,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#f0f2f5',
   },
   orderHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   storeInfo: {
     flexDirection: 'row',
@@ -1105,13 +1125,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   storeIconContainer: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#e3f2fd',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
+    marginRight: 10,
     overflow: 'hidden',
   },
   storeIconImage: {
@@ -1122,20 +1142,130 @@ const styles = StyleSheet.create({
   storeDetails: {
     flex: 1,
   },
+  storeHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
   storeName: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '700',
     color: '#1a1a2e',
+    flex: 1,
+  },
+  statusBadgeSmall: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
+  },
+  statusTextSmall: {
+    fontSize: 10,
+    fontWeight: '700',
+    textTransform: 'uppercase',
   },
   addressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
-    gap: 4,
+    marginTop: 2,
+    gap: 3,
   },
   storeAddress: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#888',
+    flex: 1,
+  },
+  orderMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    gap: 8,
+  },
+  orderIdBadge: {
+    backgroundColor: '#f0f4f8',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  orderIdText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#1a73e8',
+  },
+  distBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#f5f7fa',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  distText: {
+    fontSize: 10,
+    color: '#666',
+    fontWeight: '500',
+  },
+  orderDetailsSmall: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f2f5',
+  },
+  detailItemSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  detailTextSmallContent: {
+    fontSize: 11,
+    color: '#666',
+  },
+  priceContainer: {
+    alignItems: 'flex-end',
+  },
+  totalAmountSmall: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1a73e8',
+  },
+  locationWarningSmall: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff3e0',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    marginTop: 8,
+    gap: 5,
+  },
+  locationWarningTextSmall: {
+    fontSize: 10,
+    color: '#e65100',
+    fontWeight: '500',
+  },
+  cardActionsSmall: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    marginTop: 10,
+    gap: 6,
+  },
+  miniActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    gap: 4,
+  },
+  miniActionText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1a73e8',
   },
   statusBadge: {
     flexDirection: 'row',
@@ -1149,69 +1279,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  orderDivider: {
-    height: 1,
-    backgroundColor: '#f0f2f5',
-    marginVertical: 14,
-  },
-  orderDetails: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  detailText: {
-    fontSize: 12,
-    color: '#666',
-  },
-  locationWarning: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff3e0',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    marginTop: 10,
-    gap: 6,
-  },
-  locationWarningText: {
-    fontSize: 11,
-    color: '#e65100',
-    fontWeight: '500',
-  },
-  orderFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: '#f0f2f5',
-  },
-  totalLabel: {
-    fontSize: 13,
-    color: '#666',
-  },
-  totalAmount: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#1a73e8',
-  },
-  cardActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: 14,
-    gap: 8,
-  },
   actionBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#f5f7fa',
     justifyContent: 'center',
     alignItems: 'center',
@@ -1226,7 +1297,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffebee',
   },
   actionText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     color: '#1a73e8',
   },

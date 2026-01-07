@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
+import { useDistributions } from './DistributionsContext';
 
 export type OrderStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -26,6 +27,7 @@ export interface Order {
   status: OrderStatus;
   exported: boolean; // Track if order has been exported
   locationVerified: boolean; // Track if order was placed at store location
+  distributionId?: string; // Distribution ID for the order
 }
 
 interface OrdersContextType {
@@ -51,6 +53,7 @@ const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
 
 export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   const { userId } = useAuth();
+  const { selectedDistribution } = useDistributions();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -113,6 +116,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             quantity: item.quantity,
             lineTotal: item.line_total,
           })),
+          distributionId: order.distribution_id,
         }));
         setOrders(mappedOrders);
       }
@@ -143,6 +147,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             total_amount: orderData.totalAmount,
             status: orderData.status,
             location_verified: orderData.locationVerified,
+            distribution_id: selectedDistribution?.id || null, // Store the distribution ID
             order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, // Generate a unique order number
           },
         ])

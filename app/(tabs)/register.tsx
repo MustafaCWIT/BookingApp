@@ -28,9 +28,7 @@ import { StoreImage } from '../../components/StoreImage';
 import { useDistributions } from '../../contexts/DistributionsContext';
 import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
 import { Distribution } from '../../lib/supabase';
-import { useRef } from 'react';
-
-const RegisterScreen = () => {
+import { useRef } from 'react'; const RegisterScreen = () => {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const [showRegisterForm, setShowRegisterForm] = useState(false);
@@ -46,8 +44,7 @@ const RegisterScreen = () => {
         setStoreName(store.name);
         setCustomerName(store.customerName || '');
         setPhoneNumber(store.phone);
-        setCapturedAddress(store.address);
-        setLatitude(store.latitude);
+        setCapturedAddress(store.address); setLatitude(store.latitude);
         setLongitude(store.longitude);
         setStoreImage(store.imageUrl || null);
         setSelectedDistId(store.distributionId || null);
@@ -83,11 +80,6 @@ const RegisterScreen = () => {
         );
     };
 
-    // Refresh stores when screen gathers focus
-    useEffect(() => {
-        refreshStores();
-    }, []);
-
     const [storeName, setStoreName] = useState('');
     const [customerName, setCustomerName] = useState('');
     const [phoneNumber, setPhoneNumber] = useState('');
@@ -104,10 +96,20 @@ const RegisterScreen = () => {
     const [isUploading, setIsUploading] = useState(false);
 
     // Distribution State
-    const { distributions, selectedDistribution } = useDistributions();
+    const { distributions, selectedDistribution, selectDistribution } = useDistributions();
     const [selectedDistId, setSelectedDistId] = useState<string | null>(null);
     const [distModalVisible, setDistModalVisible] = useState(false);
     const [distError, setDistError] = useState('');
+
+    // Debug logging for stores
+    console.log('[RegisterScreen] =================================');
+    console.log('[RegisterScreen] Selected Distribution:', selectedDistribution?.name, selectedDistribution?.id);
+    console.log('[RegisterScreen] Registered Stores Count:', registeredStores.length);
+    console.log('[RegisterScreen] Registered Stores:', registeredStores.map(s => ({
+        id: s.id,
+        name: s.name,
+        distributionId: s.distributionId
+    })));
 
     // Default distribution to global selected one when opening form
     useEffect(() => {
@@ -906,6 +908,20 @@ const RegisterScreen = () => {
                     if (distError) setDistError('');
                 }}
                 selectedDistributionId={selectedDistId || undefined}
+            />
+
+            {/* Global Distribution Selector Modal (from header badge) */}
+            <DistributionSelector
+                visible={distributionModalVisible}
+                onClose={() => setDistributionModalVisible(false)}
+                distributions={distributions}
+                onSelect={(dist: Distribution) => {
+                    selectDistribution(dist);
+                    setDistributionModalVisible(false);
+                }}
+                selectedDistributionId={selectedDistribution?.id}
+                title="Switch Distribution"
+                subtext="Stores will be filtered by this distribution"
             />
         </View >
     );

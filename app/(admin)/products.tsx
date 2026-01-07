@@ -1099,7 +1099,7 @@ const styles = StyleSheet.create({
     color: '#1a1a2e',
   },
   categoryWrapper: {
-    marginTop: 12,
+    marginTop: 7,
   },
   categoryContainer: {
     paddingHorizontal: 16,
@@ -1503,6 +1503,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#ffebee',
     marginHorizontal: 20,
+    marginTop: 10,
     marginBottom: 10,
     paddingVertical: 6,
     paddingHorizontal: 12,

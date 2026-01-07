@@ -18,6 +18,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrders, Order } from '../../contexts/OrdersContext';
+import { useDistributions } from '../../contexts/DistributionsContext';
 
 const { width } = Dimensions.get('window');
 
@@ -27,6 +28,7 @@ const ExportScreen = () => {
   const insets = useSafeAreaInsets();
   const { salesmanId, salesmanName } = useAuth();
   const { getUnexportedOrders, markOrdersAsExported, orders } = useOrders();
+  const { distributions } = useDistributions();
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -67,6 +69,7 @@ const ExportScreen = () => {
     const headers = [
       'Salesman ID',
       'Salesman Name',
+      'Distribution',
       'Store Name',
       'Store Address',
       'Product Name',
@@ -83,10 +86,12 @@ const ExportScreen = () => {
     const rows: string[] = [];
 
     unexportedOrders.forEach(order => {
+      const distName = distributions.find(d => d.id === order.distributionId)?.name || 'N/A';
       order.items.forEach((item, index) => {
         rows.push([
           salesmanId || 'N/A',
           `"${salesmanName || 'User'}"`,
+          `"${distName}"`,
           `"${order.storeName}"`,
           `"${order.storeAddress}"`,
           `"${item.productName}"`,
@@ -126,19 +131,21 @@ const ExportScreen = () => {
     sqlStatements.push('-- ORDERS TABLE');
     sqlStatements.push('-- ============================================');
     sqlStatements.push('-- Table: orders');
-    sqlStatements.push('-- Columns: id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status');
+    sqlStatements.push('-- Columns: id, salesman_id, salesman_name, distribution_name, store_name, store_address, total_amount, order_date, order_time, status');
     sqlStatements.push('');
 
     unexportedOrders.forEach(order => {
       const orderDate = order.date.replace(/\s/g, ' ');
       const orderTime = order.time;
       const status = order.status;
+      const distName = distributions.find(d => d.id === order.distributionId)?.name || 'N/A';
 
       sqlStatements.push(
-        `INSERT INTO orders (id, salesman_id, salesman_name, store_name, store_address, total_amount, order_date, order_time, status) VALUES (` +
+        `INSERT INTO orders (id, salesman_id, salesman_name, distribution_name, store_name, store_address, total_amount, order_date, order_time, status) VALUES (` +
         `'${order.id}', ` +
         `'${salesmanId || 'N/A'}', ` +
         `'${(salesmanName || 'User').replace(/'/g, "''")}', ` +
+        `'${distName.replace(/'/g, "''")}', ` +
         `'${order.storeName.replace(/'/g, "''")}', ` +
         `'${order.storeAddress.replace(/'/g, "''")}', ` +
         `${order.totalAmount}, ` +
@@ -349,6 +356,11 @@ const ExportScreen = () => {
             <View style={styles.storeDetails}>
               <Text style={styles.storeName}>{item.storeName}</Text>
               <View style={styles.metaRow}>
+                <Ionicons name="business-outline" size={12} color="#00796b" />
+                <Text style={[styles.metaText, { color: '#00796b', fontWeight: '600' }]}>
+                  {distributions.find(d => d.id === item.distributionId)?.name || 'Unknown'}
+                </Text>
+                <View style={styles.metaDivider} />
                 <Ionicons name="time-outline" size={12} color="#888" />
                 <Text style={styles.metaText}>{item.time}</Text>
               </View>
@@ -740,6 +752,12 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 12,
     color: '#888',
+  },
+  metaDivider: {
+    width: 1,
+    height: 10,
+    backgroundColor: '#ddd',
+    marginHorizontal: 4,
   },
   orderRight: {
     alignItems: 'flex-end',

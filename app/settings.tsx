@@ -14,14 +14,23 @@ import { useRouter, useNavigation } from 'expo-router';
 import { CommonActions } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { useOrders } from '../contexts/OrdersContext';
+import { useAdmin } from '../contexts/AdminContext';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const navigation = useNavigation();
   const { salesmanId, salesmanName, email, phone, logout, isAdmin } = useAuth();
-  const { orders, getOrderStats } = useOrders();
-  const stats = getOrderStats();
+  const { orders: personalOrders, getOrderStats } = useOrders();
+  const { stats: adminStats, orders: adminOrders } = useAdmin();
+
+  const personalStats = getOrderStats();
+
+  // Use admin stats if user is admin, otherwise use personal salesman stats
+  const displayOrdersCount = isAdmin ? adminOrders.length : personalOrders.length;
+  const displayPending = isAdmin ? adminStats.pendingOrders : personalStats.pending;
+  const displayApproved = isAdmin ? adminStats.approvedOrders : personalStats.approved;
+  const displayTotalAmount = isAdmin ? adminStats.totalRevenue : personalStats.total;
 
   // Theme colors based on role
   const primaryColor = isAdmin ? '#d32f2f' : '#1a73e8';
@@ -149,15 +158,14 @@ export default function SettingsScreen() {
               <View style={[styles.statIcon, { backgroundColor: isAdmin ? '#ffebee' : '#e3f2fd' }]}>
                 <Ionicons name="document-text-outline" size={24} color={primaryColor} />
               </View>
-              <Text style={styles.statValue}>{orders.length}</Text>
+              <Text style={styles.statValue}>{displayOrdersCount}</Text>
               <Text style={styles.statLabel}>Total Orders</Text>
             </View>
-
             <View style={styles.statCard}>
               <View style={[styles.statIcon, { backgroundColor: '#fff3e0' }]}>
                 <Ionicons name="time-outline" size={24} color="#ff9800" />
               </View>
-              <Text style={styles.statValue}>{stats.pending}</Text>
+              <Text style={styles.statValue}>{displayPending}</Text>
               <Text style={styles.statLabel}>Pending</Text>
             </View>
 
@@ -165,7 +173,7 @@ export default function SettingsScreen() {
               <View style={[styles.statIcon, { backgroundColor: '#e8f5e9' }]}>
                 <Ionicons name="checkmark-circle-outline" size={24} color="#4caf50" />
               </View>
-              <Text style={styles.statValue}>{stats.approved}</Text>
+              <Text style={styles.statValue}>{displayApproved}</Text>
               <Text style={styles.statLabel}>Approved</Text>
             </View>
 
@@ -173,8 +181,8 @@ export default function SettingsScreen() {
               <View style={[styles.statIcon, { backgroundColor: '#f3e5f5' }]}>
                 <Ionicons name="wallet-outline" size={24} color="#9c27b0" />
               </View>
-              <Text style={styles.statValue}>Rs {stats.total.toLocaleString()}</Text>
-              <Text style={styles.statLabel}>Total Sales</Text>
+              <Text style={styles.statValue}>Rs {displayTotalAmount.toLocaleString()}</Text>
+              <Text style={styles.statLabel}>{isAdmin ? 'Total System Revenue' : 'Total Sales'}</Text>
             </View>
           </View>
         </View>

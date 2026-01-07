@@ -187,25 +187,83 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   }, [userId, isAdmin]);
 
   const fetchAllData = async () => {
-    if (!isAdmin) return;
+    if (!isAdmin) {
+      console.log(' [AdminContext] Not an admin, skipping fetchAllData');
+      return;
+    }
+    console.log(' [AdminContext] Admin detected, fetching all data...');
     setLoading(true);
     try {
-      // Fetch all data in parallel with individual error handling
-      await Promise.allSettled([
+      // First, fetch basic stats quickly
+      await fetchStats();
+
+      // Then fetch detailed lists
+      const results = await Promise.allSettled([
         fetchSalesmen(),
         fetchOrders(),
         fetchStores(),
         fetchDistributions(),
       ]);
-    } catch (error) {
 
+      const failures = results.filter(r => r.status === 'rejected');
+      if (failures.length > 0) {
+        console.warn(` [AdminContext] ${failures.length} fetch operations failed`);
+      }
+
+      console.log(' [AdminContext] Finished fetching initial data batch');
+    } catch (error) {
+      console.error(' [AdminContext] Critical error in fetchAllData:', error);
     } finally {
       setLoading(false);
     }
   };
 
+  const fetchStats = async () => {
+    try {
+      console.log(' [AdminContext] Fetching basic stats...');
+
+      const [
+        { count: totalSalesmen },
+        { count: activeSalesmen },
+        { count: totalOrders },
+        { count: pendingOrders },
+        { count: approvedOrders },
+        { count: rejectedOrders },
+        { data: revenueData },
+        { count: totalStores }
+      ] = await Promise.all([
+        supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'salesman'),
+        supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'salesman').eq('is_active', true),
+        supabase.from('orders').select('*', { count: 'exact', head: true }),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'rejected'),
+        supabase.from('orders').select('total_amount').eq('status', 'approved'),
+        supabase.from('stores').select('*', { count: 'exact', head: true })
+      ]);
+
+      const totalRevenue = revenueData?.reduce((sum, o) => sum + (o.total_amount || 0), 0) || 0;
+
+      setStats({
+        totalSalesmen: totalSalesmen || 0,
+        activeSalesmen: activeSalesmen || 0,
+        totalOrders: totalOrders || 0,
+        pendingOrders: pendingOrders || 0,
+        approvedOrders: approvedOrders || 0,
+        rejectedOrders: rejectedOrders || 0,
+        totalRevenue,
+        totalStores: totalStores || 0,
+      });
+
+      console.log(' [AdminContext] Basic stats fetched successfully');
+    } catch (error) {
+      console.error(' [AdminContext] Error fetching stats:', error);
+    }
+  };
+
   const fetchSalesmen = async () => {
     try {
+      console.log(' [AdminContext] Fetching salesmen...');
       // Fetch all users who are salesmen
       const { data: usersData, error: usersError } = await supabase
         .from('users')
@@ -214,9 +272,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (usersError) {
-
+        console.error(' [AdminContext] Supabase error fetching salesmen:', usersError);
         return;
       }
+
+      console.log(` [AdminContext] Received ${usersData?.length || 0} salesmen from database`);
 
       if (usersData && usersData.length > 0) {
         // Fetch all orders in one query
@@ -270,30 +330,18 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         });
 
         setSalesmen(salesmenWithStats);
-
-        // Update stats
-        setStats(prev => ({
-          ...prev,
-          totalSalesmen: salesmenWithStats.length,
-          activeSalesmen: salesmenWithStats.filter(s => s.isActive).length,
-        }));
       } else {
+        console.log(' [AdminContext] No salesmen found');
         setSalesmen([]);
-        setStats(prev => ({
-          ...prev,
-          totalSalesmen: 0,
-          activeSalesmen: 0,
-        }));
       }
     } catch (error) {
-
+      console.error(' [AdminContext] Error fetching salesmen:', error);
     }
   };
 
   const fetchOrders = async () => {
     try {
-      // Fetch all orders with their items and user info
-      // Use !orders_user_id_fkey to specify which relationship to use
+      console.log(' [AdminContext] Fetching orders...');
       const { data, error } = await supabase
         .from('orders')
         .select(`
@@ -308,9 +356,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (error) {
-
+        console.error(' [AdminContext] Supabase error fetching orders:', error);
         return;
       }
+
+      console.log(` [AdminContext] Received ${data?.length || 0} orders from database`);
 
       const mappedOrders: AdminOrder[] = (data || []).map((order: any) => ({
         id: order.id,
@@ -347,28 +397,15 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       setOrders(mappedOrders);
-
-      // Update stats
-      const pendingCount = mappedOrders.filter(o => o.status === 'pending').length;
-      const approvedCount = mappedOrders.filter(o => o.status === 'approved').length;
-      const rejectedCount = mappedOrders.filter(o => o.status === 'rejected').length;
-      const totalRevenue = mappedOrders.reduce((sum, o) => sum + o.totalAmount, 0);
-
-      setStats(prev => ({
-        ...prev,
-        totalOrders: mappedOrders.length,
-        pendingOrders: pendingCount,
-        approvedOrders: approvedCount,
-        rejectedOrders: rejectedCount,
-        totalRevenue,
-      }));
+      console.log(` [AdminContext] Fetched ${mappedOrders.length} orders`);
     } catch (error) {
-
+      console.error(' [AdminContext] Error fetching orders:', error);
     }
   };
 
   const fetchStores = async () => {
     try {
+      console.log(' [AdminContext] Fetching stores...');
       // Fetch all stores with registered user info
       const { data, error } = await supabase
         .from('stores')
@@ -379,9 +416,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (error) {
-
+        console.error(' [AdminContext] Supabase error fetching stores:', error);
         return;
       }
+
+      console.log(` [AdminContext] Received ${data?.length || 0} stores from database`);
 
       const mappedStores: AdminStore[] = (data || []).map((store: any) => ({
         id: store.id,
@@ -398,17 +437,33 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       setStores(mappedStores);
-
-      setStats(prev => ({
-        ...prev,
-        totalStores: mappedStores.length,
-      }));
+      console.log(` [AdminContext] Fetched ${mappedStores.length} stores`);
     } catch (error) {
-
+      console.error(' [AdminContext] Error fetching stores:', error);
     }
   };
 
   const approveOrder = async (orderId: string) => {
+    // Optimistic update for stats and list
+    const orderToApprove = orders.find(o => o.id === orderId);
+    if (!orderToApprove) return;
+
+    // Save previous state for rollback if needed (optional, keeping it simple for now)
+
+    // Immediate UI update
+    setOrders(prev =>
+      prev.map(order =>
+        order.id === orderId ? { ...order, status: 'approved' as OrderStatus } : order
+      )
+    );
+
+    setStats(prev => ({
+      ...prev,
+      pendingOrders: Math.max(0, prev.pendingOrders - 1),
+      approvedOrders: prev.approvedOrders + 1,
+      totalRevenue: prev.totalRevenue + (orderToApprove.totalAmount || 0),
+    }));
+
     try {
       const { error } = await supabase
         .from('orders')
@@ -421,26 +476,33 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       if (error) throw error;
 
-      // Update local state
-      setOrders(prev =>
-        prev.map(order =>
-          order.id === orderId ? { ...order, status: 'approved' as OrderStatus } : order
-        )
-      );
-
-      // Update stats
-      setStats(prev => ({
-        ...prev,
-        pendingOrders: prev.pendingOrders - 1,
-        approvedOrders: prev.approvedOrders + 1,
-      }));
+      // Final sync with server to ensure accuracy
+      fetchStats();
     } catch (error) {
-
+      console.error(' [AdminContext] Error approving order:', error);
+      // Revert local state on error
+      fetchAllData();
       throw error;
     }
   };
 
   const rejectOrder = async (orderId: string) => {
+    // Optimistic update
+    const orderToReject = orders.find(o => o.id === orderId);
+    if (!orderToReject) return;
+
+    setOrders(prev =>
+      prev.map(order =>
+        order.id === orderId ? { ...order, status: 'rejected' as OrderStatus } : order
+      )
+    );
+
+    setStats(prev => ({
+      ...prev,
+      pendingOrders: Math.max(0, prev.pendingOrders - 1),
+      rejectedOrders: prev.rejectedOrders + 1,
+    }));
+
     try {
       const { error } = await supabase
         .from('orders')
@@ -449,21 +511,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       if (error) throw error;
 
-      // Update local state
-      setOrders(prev =>
-        prev.map(order =>
-          order.id === orderId ? { ...order, status: 'rejected' as OrderStatus } : order
-        )
-      );
-
-      // Update stats
-      setStats(prev => ({
-        ...prev,
-        pendingOrders: prev.pendingOrders - 1,
-        rejectedOrders: prev.rejectedOrders + 1,
-      }));
+      // Final sync with server
+      fetchStats();
     } catch (error) {
-
+      console.error(' [AdminContext] Error rejecting order:', error);
+      fetchAllData();
       throw error;
     }
   };
@@ -838,6 +890,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       setDistributions(distributionsWithStats);
+      console.log(`Fetched ${distributionsWithStats.length} distributions`);
     } catch (error) {
       console.error('Error fetching distributions:', error);
     }

@@ -23,6 +23,9 @@ export default function AdminDashboard() {
   const { salesmanName, salesmanId } = useAuth();
   const { stats, orders, loading, refreshData, approveOrder, rejectOrder } = useAdmin();
 
+  console.log('Dashboard stats:', stats);
+  console.log('Dashboard orders count:', orders.length);
+
   const pendingOrders = orders.filter(o => o.status === 'pending').slice(0, 5);
 
   const formatCurrency = (amount: number) => {

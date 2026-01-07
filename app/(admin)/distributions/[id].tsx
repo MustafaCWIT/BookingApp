@@ -28,7 +28,6 @@ export default function DistributionDetailsScreen() {
         stores,
         assignUserToDistribution,
         removeUserFromDistribution,
-        setUserDefaultDistribution,
         assignStoreToDistribution,
         removeStoreFromDistribution: removeStore
     } = useAdmin();
@@ -142,28 +141,6 @@ export default function DistributionDetailsScreen() {
         );
     };
 
-    const handleSetDefault = (user: DistributionUser) => {
-        if (user.isDefault) return;
-
-        Alert.alert(
-            'Set Default',
-            `Make this the default distribution for ${user.userName}?`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Confirm',
-                    onPress: async () => {
-                        try {
-                            await setUserDefaultDistribution(user.id, user.userId);
-                            fetchUsers();
-                        } catch (error) {
-                            Alert.alert('Error', 'Failed to update default distribution');
-                        }
-                    }
-                }
-            ]
-        );
-    };
 
     const filteredSalesmen = salesmen.filter(s => {
         const isAssigned = users.some(u => u.userId === s.id);
@@ -227,23 +204,10 @@ export default function DistributionDetailsScreen() {
                 <View>
                     <Text style={styles.userName}>{item.userName}</Text>
                     <Text style={styles.userEmail}>{item.email || 'No email'}</Text>
-                    {item.isDefault && (
-                        <View style={styles.defaultBadge}>
-                            <Text style={styles.defaultText}>Default</Text>
-                        </View>
-                    )}
                 </View>
             </View>
 
             <View style={styles.userActions}>
-                {!item.isDefault && (
-                    <TouchableOpacity
-                        style={styles.iconBtn}
-                        onPress={() => handleSetDefault(item)}
-                    >
-                        <Ionicons name="star-outline" size={20} color="#ff9800" />
-                    </TouchableOpacity>
-                )}
                 <TouchableOpacity
                     style={[styles.iconBtn, styles.removeBtn]}
                     onPress={() => handleRemoveUser(item)}
@@ -623,19 +587,6 @@ const styles = StyleSheet.create({
     userEmail: {
         fontSize: 12,
         color: '#666',
-    },
-    defaultBadge: {
-        backgroundColor: '#fff3e0',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 4,
-        alignSelf: 'flex-start',
-        marginTop: 4,
-    },
-    defaultText: {
-        fontSize: 10,
-        fontWeight: '600',
-        color: '#ef6c00',
     },
     userActions: {
         flexDirection: 'row',

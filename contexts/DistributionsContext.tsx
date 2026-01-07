@@ -42,14 +42,13 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                 return;
             }
 
-            // Fetch user's distribution assignments to find default
+            // Fetch user's distribution assignments
             const { data: userDistData, error: userDistError } = await supabase
                 .from('user_distributions')
                 .select(`
                     id,
                     user_id,
-                    distribution_id,
-                    is_default
+                    distribution_id
                 `)
                 .eq('user_id', userId);
 
@@ -75,22 +74,21 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                         id: ud.id,
                         userId: ud.user_id,
                         distributionId: ud.distribution_id,
-                        isDefault: ud.is_default,
                     }));
 
                     setUserDistributions(mappedUserDistributions);
 
-                    // Auto-select default distribution or first available
-                    if (allDistributions.length > 0 && !selectedDistribution) {
-                        const defaultUserDist = mappedUserDistributions.find(ud => ud.isDefault);
-                        if (defaultUserDist) {
-                            const defaultDist = allDistributions.find(d => d.id === defaultUserDist.distributionId);
-                            if (defaultDist) {
-                                setSelectedDistribution(defaultDist);
-                                return;
-                            }
+                    // Auto-select first available assigned distribution
+                    if (mappedUserDistributions.length > 0 && !selectedDistribution) {
+                        const firstDist = allDistributions.find(d => d.id === mappedUserDistributions[0].distributionId);
+                        if (firstDist) {
+                            setSelectedDistribution(firstDist);
+                            return;
                         }
-                        // If no default, select first distribution
+                    }
+
+                    // Fallback to first available from allDistributions
+                    if (allDistributions.length > 0 && !selectedDistribution) {
                         setSelectedDistribution(allDistributions[0]);
                     }
                 } else {

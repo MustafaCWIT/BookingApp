@@ -38,8 +38,6 @@ export default function DistributionsScreen() {
     const [description, setDescription] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Status updating state
-    const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
     const filteredDistributions = searchQuery.trim()
@@ -117,33 +115,6 @@ export default function DistributionsScreen() {
         }
     };
 
-    const handleToggleStatus = (dist: AdminDistribution) => {
-        const newStatus = !dist.isActive;
-        const actionText = newStatus ? 'activate' : 'deactivate';
-
-        Alert.alert(
-            `${newStatus ? 'Activate' : 'Deactivate'} Distribution`,
-            `Are you sure you want to ${actionText} ${dist.name}?`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: newStatus ? 'Activate' : 'Deactivate',
-                    style: newStatus ? 'default' : 'destructive',
-                    onPress: async () => {
-                        setUpdatingStatusId(dist.id);
-                        try {
-                            await toggleDistributionStatus(dist.id, newStatus);
-                            Alert.alert('Success', `${dist.name} has been ${newStatus ? 'activated' : 'deactivated'}`);
-                        } catch (error) {
-                            Alert.alert('Error', `Failed to ${actionText} distribution`);
-                        } finally {
-                            setUpdatingStatusId(null);
-                        }
-                    },
-                },
-            ]
-        );
-    };
 
     const handleDelete = (dist: AdminDistribution) => {
         Alert.alert(
@@ -179,43 +150,37 @@ export default function DistributionsScreen() {
             <View style={styles.cardContent}>
                 <View style={styles.cardHeader}>
                     <View style={styles.iconContainer}>
-                        <Ionicons name="business" size={24} color="#fff" />
+                        <Ionicons name="business" size={18} color="#fff" />
                     </View>
                     <View style={styles.headerInfo}>
                         <View style={styles.nameRow}>
-                            <Text style={styles.title}>{item.name}</Text>
-                            <View style={[styles.statusBadge, { backgroundColor: item.isActive ? '#e8f5e9' : '#ffebee' }]}>
-                                <View style={[styles.statusDot, { backgroundColor: item.isActive ? '#4caf50' : '#f44336' }]} />
-                                <Text style={[styles.statusText, { color: item.isActive ? '#4caf50' : '#f44336' }]}>
-                                    {item.isActive ? 'Active' : 'Inactive'}
-                                </Text>
-                            </View>
+                            <Text style={styles.title} numberOfLines={1}>{item.name}</Text>
                         </View>
                         <Text style={styles.code}>Code: {item.code}</Text>
                     </View>
                 </View>
 
                 {item.description && (
-                    <Text style={styles.description}>{item.description}</Text>
+                    <Text style={styles.description} numberOfLines={1}>{item.description}</Text>
                 )}
 
                 <View style={styles.divider} />
 
                 <View style={styles.statsRow}>
                     <View style={styles.statItem}>
-                        <Ionicons name="people-outline" size={18} color="#2196f3" />
+                        <Ionicons name="people-outline" size={14} color="#2196f3" />
                         <Text style={styles.statValue}>{item.userCount}</Text>
                         <Text style={styles.statLabel}>Users</Text>
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.statItem}>
-                        <Ionicons name="storefront-outline" size={18} color="#9c27b0" />
+                        <Ionicons name="storefront-outline" size={14} color="#9c27b0" />
                         <Text style={styles.statValue}>{item.storeCount}</Text>
                         <Text style={styles.statLabel}>Stores</Text>
                     </View>
                     <View style={styles.statDivider} />
                     <View style={styles.statItem}>
-                        <Ionicons name="cube-outline" size={18} color="#ff9800" />
+                        <Ionicons name="cube-outline" size={14} color="#ff9800" />
                         <Text style={styles.statValue}>{item.productCount}</Text>
                         <Text style={styles.statLabel}>Products</Text>
                     </View>
@@ -229,26 +194,8 @@ export default function DistributionsScreen() {
                             handleEditPress(item);
                         }}
                     >
-                        <Ionicons name="create-outline" size={20} color="#1a73e8" />
+                        <Ionicons name="create-outline" size={16} color="#1a73e8" />
                         <Text style={styles.actionBtnText}>Edit</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                        style={[styles.actionBtn, styles.toggleBtn, { backgroundColor: item.isActive ? '#ffebee' : '#e8f5e9' }]}
-                        onPress={(e) => {
-                            e.stopPropagation();
-                            handleToggleStatus(item);
-                        }}
-                        disabled={updatingStatusId === item.id}
-                    >
-                        <Ionicons
-                            name={item.isActive ? 'ban-outline' : 'checkmark-circle-outline'}
-                            size={20}
-                            color={item.isActive ? '#f44336' : '#4caf50'}
-                        />
-                        <Text style={[styles.actionBtnText, { color: item.isActive ? '#f44336' : '#4caf50' }]}>
-                            {updatingStatusId === item.id ? 'Updating...' : (item.isActive ? 'Deactivate' : 'Activate')}
-                        </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -262,8 +209,9 @@ export default function DistributionsScreen() {
                         {deletingId === item.id ? (
                             <ActivityIndicator size="small" color="#f44336" />
                         ) : (
-                            <Ionicons name="trash-outline" size={20} color="#f44336" />
+                            <Ionicons name="trash-outline" size={16} color="#f44336" />
                         )}
+                        <Text style={[styles.actionBtnText, { color: '#f44336' }]}>Delete</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -476,20 +424,20 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
     },
     cardContent: {
-        padding: 16,
+        padding: 12,
     },
     cardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     iconContainer: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
+        width: 36,
+        height: 36,
+        borderRadius: 18,
         backgroundColor: '#d32f2f',
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 16,
+        marginRight: 12,
     },
     headerInfo: {
         flex: 1,
@@ -501,49 +449,32 @@ const styles = StyleSheet.create({
         marginBottom: 4,
     },
     title: {
-        fontSize: 18,
+        fontSize: 16,
         fontWeight: '700',
         color: '#1a1a2e',
         flex: 1,
         marginRight: 8,
     },
     code: {
-        fontSize: 14,
+        fontSize: 12,
         color: '#666',
         fontWeight: '500',
     },
-    statusBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-    },
-    statusDot: {
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-    },
-    statusText: {
-        fontSize: 12,
-        fontWeight: '600',
-    },
     description: {
-        fontSize: 14,
+        fontSize: 13,
         color: '#666',
-        marginTop: 12,
-        lineHeight: 20,
+        marginTop: 8,
+        lineHeight: 18,
     },
     divider: {
         height: 1,
         backgroundColor: '#f0f0f0',
-        marginVertical: 16,
+        marginVertical: 12,
     },
     statsRow: {
         flexDirection: 'row',
         justifyContent: 'space-around',
-        marginBottom: 16,
+        marginBottom: 12,
     },
     statItem: {
         alignItems: 'center',
@@ -554,19 +485,19 @@ const styles = StyleSheet.create({
         backgroundColor: '#f0f0f0',
     },
     statValue: {
-        fontSize: 16,
+        fontSize: 14,
         fontWeight: '700',
         color: '#1a1a2e',
-        marginTop: 4,
+        marginTop: 2,
     },
     statLabel: {
-        fontSize: 12,
+        fontSize: 10,
         color: '#666',
-        marginTop: 2,
+        marginTop: 1,
     },
     actionsRow: {
         flexDirection: 'row',
-        gap: 12,
+        gap: 8,
     },
     actionBtn: {
         flex: 1,
@@ -574,23 +505,18 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: '#f5f7fa',
-        paddingVertical: 10,
-        borderRadius: 10,
-        gap: 8,
-    },
-    toggleBtn: {
-        backgroundColor: '#fff',
-        borderWidth: 1,
-        borderColor: '#eee',
+        paddingVertical: 6,
+        borderRadius: 8,
+        gap: 4,
     },
     actionBtnText: {
-        fontSize: 14,
+        fontSize: 12,
         fontWeight: '600',
         color: '#1a73e8',
     },
     deleteBtn: {
         backgroundColor: '#ffebee',
-        maxWidth: 50,
+        maxWidth: 80,
     },
     emptyState: {
         alignItems: 'center',

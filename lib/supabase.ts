@@ -242,21 +242,18 @@ export interface Database {
                     id: string;
                     user_id: string;
                     distribution_id: string;
-                    is_default: boolean;
                     created_at: string;
                 };
                 Insert: {
                     id?: string;
                     user_id: string;
                     distribution_id: string;
-                    is_default?: boolean;
                     created_at?: string;
                 };
                 Update: {
                     id?: string;
                     user_id?: string;
                     distribution_id?: string;
-                    is_default?: boolean;
                     created_at?: string;
                 };
             };
@@ -277,6 +274,5 @@ export interface UserDistribution {
     id: string;
     userId: string;
     distributionId: string;
-    isDefault: boolean;
     distribution?: Distribution;
 }

@@ -1,6 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDistributions } from '../contexts/DistributionsContext';
 import { Distribution } from '../lib/supabase';
 
@@ -11,6 +12,7 @@ interface DistributionSelectorProps {
 
 export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visible, onClose }) => {
     const { distributions, selectedDistribution, selectDistribution } = useDistributions();
+    const insets = useSafeAreaInsets();
 
     const handleSelectDistribution = (distribution: Distribution) => {
         selectDistribution(distribution);
@@ -23,44 +25,68 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({ visi
             transparent
             animationType="slide"
             onRequestClose={onClose}
+            statusBarTranslucent={true}
         >
             <View style={styles.modalOverlay}>
-                <View style={styles.modalContent}>
-                    <View style={styles.header}>
-                        <Text style={styles.headerTitle}>Select Distribution</Text>
-                        <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-                            <Ionicons name="close" size={24} color="#666" />
-                        </TouchableOpacity>
-                    </View>
-
-                    <FlatList
-                        data={distributions}
-                        keyExtractor={(item) => item.id}
-                        renderItem={({ item }) => (
-                            <TouchableOpacity
-                                style={[
-                                    styles.distributionItem,
-                                    selectedDistribution?.id === item.id && styles.selectedItem,
-                                ]}
-                                onPress={() => handleSelectDistribution(item)}
-                            >
-                                <View style={styles.distributionInfo}>
-                                    <Text style={styles.distributionName}>{item.name}</Text>
-                                    {item.description && (
-                                        <Text style={styles.distributionDescription}>{item.description}</Text>
-                                    )}
-                                </View>
-                                {selectedDistribution?.id === item.id && (
-                                    <Ionicons name="checkmark-circle" size={24} color="#4CAF50" />
-                                )}
-                            </TouchableOpacity>
-                        )}
-                        ListEmptyComponent={
-                            <View style={styles.emptyContainer}>
-                                <Text style={styles.emptyText}>No distributions available</Text>
+                <Pressable style={styles.modalBackdrop} onPress={onClose} />
+                <View style={styles.modalContainerWrapper}>
+                    <View style={styles.modalContainer}>
+                        <View style={styles.modalHeader}>
+                            <View>
+                                <Text style={styles.modalTitle}>Select Distribution</Text>
+                                <Text style={styles.modalSubtext}>Choose a distribution to filter products</Text>
                             </View>
-                        }
-                    />
+                            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                                <Ionicons name="close" size={24} color="#666" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <FlatList
+                            data={distributions}
+                            keyExtractor={(item) => item.id}
+                            contentContainerStyle={[
+                                styles.distributionList,
+                                { paddingBottom: insets.bottom + 20 }
+                            ]}
+                            renderItem={({ item }) => (
+                                <TouchableOpacity
+                                    style={[
+                                        styles.distributionItem,
+                                        selectedDistribution?.id === item.id && styles.selectedItem,
+                                    ]}
+                                    onPress={() => handleSelectDistribution(item)}
+                                >
+                                    <View style={styles.distributionIconBox}>
+                                        <Ionicons
+                                            name="business"
+                                            size={22}
+                                            color={selectedDistribution?.id === item.id ? '#1a73e8' : '#666'}
+                                        />
+                                    </View>
+                                    <View style={styles.distributionInfo}>
+                                        <Text style={[
+                                            styles.distributionName,
+                                            selectedDistribution?.id === item.id && styles.selectedDistributionName
+                                        ]}>
+                                            {item.name}
+                                        </Text>
+                                        {item.description && (
+                                            <Text style={styles.distributionDescription}>{item.description}</Text>
+                                        )}
+                                    </View>
+                                    {selectedDistribution?.id === item.id && (
+                                        <Ionicons name="checkmark-circle" size={24} color="#1a73e8" />
+                                    )}
+                                </TouchableOpacity>
+                            )}
+                            ListEmptyComponent={
+                                <View style={styles.emptyContainer}>
+                                    <Ionicons name="business-outline" size={64} color="#ccc" />
+                                    <Text style={styles.emptyText}>No distributions available</Text>
+                                </View>
+                            }
+                        />
+                    </View>
                 </View>
             </View>
         </Modal>
@@ -92,39 +118,78 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(0, 0, 0, 0.5)',
         justifyContent: 'flex-end',
     },
-    modalContent: {
-        backgroundColor: '#fff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        maxHeight: '70%',
-        paddingBottom: 20,
+    modalBackdrop: {
+        ...StyleSheet.absoluteFillObject,
     },
-    header: {
+    modalContainerWrapper: {
+        backgroundColor: '#fff',
+        borderTopLeftRadius: 24,
+        borderTopRightRadius: 24,
+        height: '90%',
+        overflow: 'hidden',
+        elevation: 10,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -2 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+    },
+    modalContainer: {
+        backgroundColor: '#fff',
+        flex: 1,
+        paddingTop: 20,
+    },
+    modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: 20,
+        paddingHorizontal: 20,
+        paddingBottom: 16,
         borderBottomWidth: 1,
-        borderBottomColor: '#eee',
+        borderBottomColor: '#e8ecf4',
     },
-    headerTitle: {
+    modalTitle: {
         fontSize: 20,
-        fontWeight: 'bold',
-        color: '#333',
+        fontWeight: '700',
+        color: '#1a1a1a',
+    },
+    modalSubtext: {
+        fontSize: 13,
+        color: '#666',
+        marginTop: 2,
     },
     closeButton: {
         padding: 5,
     },
+    distributionList: {
+        padding: 16,
+    },
     distributionItem: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
         padding: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f0f0f0',
+        borderRadius: 16,
+        marginBottom: 12,
+        backgroundColor: '#f8f9fc',
+        borderWidth: 1.5,
+        borderColor: 'transparent',
     },
     selectedItem: {
-        backgroundColor: '#f0f8ff',
+        backgroundColor: '#e3f2fd',
+        borderColor: '#1a73e8',
+    },
+    distributionIconBox: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        backgroundColor: '#fff',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 16,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 4,
+        elevation: 2,
     },
     distributionInfo: {
         flex: 1,
@@ -132,25 +197,25 @@ const styles = StyleSheet.create({
     distributionName: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#333',
-        marginBottom: 4,
+        color: '#1a1a1a',
     },
-    distributionCode: {
-        fontSize: 14,
-        color: '#666',
-        marginBottom: 4,
+    selectedDistributionName: {
+        color: '#1a73e8',
     },
     distributionDescription: {
-        fontSize: 12,
-        color: '#999',
+        fontSize: 13,
+        color: '#666',
+        marginTop: 2,
     },
     emptyContainer: {
-        padding: 40,
+        paddingVertical: 60,
         alignItems: 'center',
+        justifyContent: 'center',
     },
     emptyText: {
         fontSize: 16,
         color: '#999',
+        marginTop: 12,
     },
     badge: {
         backgroundColor: 'transparent',

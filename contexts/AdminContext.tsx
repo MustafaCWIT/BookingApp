@@ -155,7 +155,6 @@ interface AdminContextType {
   getDistributionUsers: (distributionId: string) => Promise<DistributionUser[]>;
   assignUserToDistribution: (userId: string, distributionId: string) => Promise<void>;
   removeUserFromDistribution: (id: string) => Promise<void>;
-  setUserDefaultDistribution: (id: string, userId: string) => Promise<void>;
   assignStoreToDistribution: (storeId: string, distributionId: string) => Promise<void>;
   removeStoreFromDistribution: (storeId: string) => Promise<void>;
 }
@@ -999,7 +998,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .from('user_distributions')
         .select(`
                 id,
-                is_default,
                 created_at,
                 users (
                     id,
@@ -1016,7 +1014,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         userId: item.users.id,
         userName: item.users.salesman_name,
         email: item.users.email,
-        isDefault: item.is_default,
+        isDefault: false,
         assignedAt: item.created_at,
       }));
     } catch (error) {
@@ -1039,20 +1037,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         throw new Error('User is already assigned to this distribution');
       }
 
-      // Check if this is the first assignment (make default if so)
-      const { count } = await supabase
-        .from('user_distributions')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', userId);
-
-      const isDefault = count === 0;
-
       const { error } = await supabase
         .from('user_distributions')
         .insert([{
           user_id: userId,
           distribution_id: distributionId,
-          is_default: isDefault
         }]);
 
       if (error) throw error;
@@ -1082,26 +1071,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const setUserDefaultDistribution = async (id: string, userId: string) => {
-    try {
-      // First unsets default for all user's distributions
-      await supabase
-        .from('user_distributions')
-        .update({ is_default: false })
-        .eq('user_id', userId);
-
-      // Set new default
-      const { error } = await supabase
-        .from('user_distributions')
-        .update({ is_default: true })
-        .eq('id', id);
-
-      if (error) throw error;
-    } catch (error) {
-      console.error('Error setting default distribution:', error);
-      throw error;
-    }
-  };
 
   const assignStoreToDistribution = async (storeId: string, distributionId: string) => {
     try {
@@ -1168,7 +1137,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         getDistributionUsers,
         assignUserToDistribution,
         removeUserFromDistribution,
-        setUserDefaultDistribution,
         assignStoreToDistribution,
         removeStoreFromDistribution,
       }}

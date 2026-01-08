@@ -34,7 +34,7 @@ import { StoreImage } from '../../components/StoreImage';
 
 export default function StoresScreen() {
   const insets = useSafeAreaInsets();
-  const { stores, distributions, loading, refreshData, deleteStores, addStore } = useAdmin();
+  const { stores, distributions, loading, refreshData, deleteStores, addStore, stats } = useAdmin();
   const [selectedDistributionId, setSelectedDistributionId] = useState('');
   const [distModalVisible, setDistModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1103,7 +1103,7 @@ export default function StoresScreen() {
           <View style={styles.headerRow}>
             <View style={styles.headerContentList}>
               <Text style={styles.headerTitle}>Stores</Text>
-              <Text style={styles.headerSubtitle}>{stores.length} Total Stores</Text>
+              <Text style={styles.headerSubtitle}>{stats.totalStores || stores.length} Total Stores</Text>
             </View>
             <TouchableOpacity
               style={[styles.headerAddBtn, { marginRight: 8 }]}

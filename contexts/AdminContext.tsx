@@ -418,19 +418,44 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchStores = async () => {
     try {
-      const { data, error } = await supabase
-        .from('stores')
-        .select(`
-          *,
-          users:registered_by (salesman_name)
-        `)
-        .order('created_at', { ascending: false });
+      let allData: any[] = [];
+      let from = 0;
+      const pageSize = 1000;
+      let hasMore = true;
 
-      if (error) {
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from('stores')
+          .select(`
+            *,
+            users:registered_by (salesman_name)
+          `)
+          .range(from, from + pageSize - 1)
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error('Error fetching stores range:', from, error);
+          break;
+        }
+
+        if (data && data.length > 0) {
+          allData = [...allData, ...data];
+          if (data.length < pageSize) {
+            hasMore = false;
+          } else {
+            from += pageSize;
+          }
+        } else {
+          hasMore = false;
+        }
+      }
+
+      if (allData.length === 0) {
+        setStores([]);
         return;
       }
 
-      const mappedStores: AdminStore[] = (data || []).map((store: any) => ({
+      const mappedStores: AdminStore[] = allData.map((store: any) => ({
         id: store.id,
         name: store.name,
         address: store.address,

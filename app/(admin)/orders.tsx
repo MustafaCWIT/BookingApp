@@ -147,7 +147,10 @@ export default function OrdersScreen() {
               <Ionicons name="storefront" size={20} color="#d32f2f" />
             </View>
             <View style={styles.storeDetails}>
-              <Text style={styles.storeName}>{item.storeName}</Text>
+              <View style={styles.storeNameRow}>
+                <Text style={styles.storeName}>{item.storeName}</Text>
+                <Text style={styles.orderNoBadge}>#{item.orderNumber}</Text>
+              </View>
               <Text style={styles.salesmanName}>by {item.salesmanName}</Text>
               {item.distributionId && (
                 <View style={styles.distributionBadgeMini}>
@@ -401,6 +404,14 @@ export default function OrdersScreen() {
                         </Text>
                       </View>
                     </View>
+                    {selectedOrder.distributionId && (
+                      <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Distribution:</Text>
+                        <Text style={styles.modalValue}>
+                          {distributions.find((d: any) => d.id === selectedOrder.distributionId)?.name || 'Unknown'}
+                        </Text>
+                      </View>
+                    )}
                     {!selectedOrder.locationVerified && (
                       <View style={styles.locationWarning}>
                         <Ionicons name="warning" size={14} color="#ff9800" />
@@ -1070,7 +1081,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    height: '85%',
+    height: '94%',
     overflow: 'hidden',
   },
   modalContainer: {
@@ -1272,5 +1283,20 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: '#00796b',
     fontWeight: '700',
+  },
+  storeNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  orderNoBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#d32f2f',
+    backgroundColor: '#ffebee',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
 });

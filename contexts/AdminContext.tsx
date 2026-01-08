@@ -377,9 +377,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       console.log(` [AdminContext] Received ${data?.length || 0} orders from database`);
 
-      const mappedOrders: AdminOrder[] = (data || []).map((order: any) => ({
+      const mappedOrders: AdminOrder[] = (data || []).map((order: any, index: number) => ({
         id: order.id,
-        orderNumber: order.order_number,
+        orderNumber: (data.length - index).toString(),
         userId: order.user_id,
         salesmanId: order.users?.salesman_id || 'Unknown',
         salesmanName: order.users?.salesman_name || 'Unknown',
@@ -836,7 +836,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Add to local state
       const newOrder: AdminOrder = {
         id: order.id,
-        orderNumber: order.order_number,
+        orderNumber: (orders.length + 1).toString(),
         userId: order.user_id,
         salesmanId: salesman.salesmanId,
         salesmanName: salesman.salesmanName,

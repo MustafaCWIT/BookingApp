@@ -71,6 +71,19 @@ export interface Database {
                     distribution_id: string;
                     created_at: string;
                     updated_at: string;
+                    customer_name: string | null;
+                    image_url: string | null;
+                    customer_type_id: number | null;
+                    area_name: string | null;
+                    pop_type: string | null;
+                    order_booker_name: string | null;
+                    ob_id: number | null;
+                    Selesmen_Name: string | null;
+                    sm_id: number | null;
+                    Week_day_Name: string | null;
+                    ob_sheet_seq_no: number | null;
+                    GST_Status: string | null;
+                    dist_id: number | null;
                 };
                 Insert: {
                     id?: string;
@@ -84,6 +97,19 @@ export interface Database {
                     distribution_id: string;
                     created_at?: string;
                     updated_at?: string;
+                    customer_name?: string | null;
+                    image_url?: string | null;
+                    customer_type_id?: number | null;
+                    area_name?: string | null;
+                    pop_type?: string | null;
+                    order_booker_name?: string | null;
+                    ob_id?: number | null;
+                    Selesmen_Name?: string | null;
+                    sm_id?: number | null;
+                    Week_day_Name?: string | null;
+                    ob_sheet_seq_no?: number | null;
+                    GST_Status?: string | null;
+                    dist_id?: number | null;
                 };
                 Update: {
                     id?: string;
@@ -97,6 +123,19 @@ export interface Database {
                     distribution_id?: string;
                     created_at?: string;
                     updated_at?: string;
+                    customer_name?: string | null;
+                    image_url?: string | null;
+                    customer_type_id?: number | null;
+                    area_name?: string | null;
+                    pop_type?: string | null;
+                    order_booker_name?: string | null;
+                    ob_id?: number | null;
+                    Selesmen_Name?: string | null;
+                    sm_id?: number | null;
+                    Week_day_Name?: string | null;
+                    ob_sheet_seq_no?: number | null;
+                    GST_Status?: string | null;
+                    dist_id?: number | null;
                 };
             };
             products: {

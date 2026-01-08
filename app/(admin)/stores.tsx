@@ -19,6 +19,9 @@ import {
   Modal,
   Linking,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import Papa from 'papaparse';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -54,6 +57,7 @@ export default function StoresScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [storeImage, setStoreImage] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   const successAnimation = new Animated.Value(0);
 
@@ -129,6 +133,161 @@ export default function StoresScreen() {
   };
 
   const isSelected = (storeId: string) => selectedStores.has(storeId);
+
+  const handleImportCSV = async () => {
+    console.log('--- Store CSV Import Started ---');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['text/comma-separated-values', 'text/csv'],
+      });
+
+      console.log('Picker result:', JSON.stringify(result));
+
+      if (result.canceled) {
+        console.log('Import canceled by user');
+        return;
+      }
+
+      setIsImporting(true);
+      const fileUri = result.assets[0].uri;
+      console.log('File URI:', fileUri);
+
+      let csvString = '';
+      if (Platform.OS === 'web' && (result.assets[0] as any).file) {
+        console.log('Web environment detected');
+        csvString = await (result.assets[0] as any).file.text();
+      } else {
+        console.log('Native environment detected');
+        csvString = await FileSystem.readAsStringAsync(fileUri);
+      }
+
+      console.log('CSV String length:', csvString.length);
+      console.log('CSV Preview (first 100 chars):', csvString.substring(0, 100));
+
+      Papa.parse(csvString, {
+        header: true,
+        skipEmptyLines: true,
+        complete: async (results) => {
+          console.log('PapaParse complete. Row count:', results.data.length);
+          const rawData = results.data as any[];
+
+          if (rawData.length === 0) {
+            console.warn('CSV file is empty or has no data rows');
+            Alert.alert('Error', 'CSV file is empty');
+            setIsImporting(false);
+            return;
+          }
+
+          // 1. Fetch current distributions for mapping numeric dist_id to UUID
+          console.log('Fetching distribution mapping table from Supabase...');
+          const { data: distributionsMap, error: distMapError } = await supabase
+            .from('distributions')
+            .select('id, dist_id');
+
+          if (distMapError) {
+            console.error('Error fetching distributions mapping:', distMapError);
+            Alert.alert('Import Error', 'Could not fetch distribution mapping. Please try again.');
+            setIsImporting(false);
+            return;
+          }
+
+          console.log(`Fetched ${distributionsMap?.length || 0} distribution mappings`);
+
+          // Create a lookup object: { numeric_dist_id: uuid_id }
+          const distLookup: Record<number, string> = {};
+          distributionsMap?.forEach((d: any) => {
+            if (d.dist_id !== null) distLookup[d.dist_id] = d.id;
+          });
+          console.log('Distribution Lookup Map:', JSON.stringify(distLookup));
+
+          // 2. Map CSV headers and find distribution IDs
+          console.log('Mapping CSV data to Store objects...');
+          const storesToInsert = rawData.map((row, index) => {
+            const numericDistId = (row.dist_id || row.Dist_ID) ? Number(row.dist_id || row.Dist_ID) : null;
+
+            // Resolve the UUID distribution_id
+            let uuidLink = (numericDistId !== null && distLookup[numericDistId])
+              ? distLookup[numericDistId]
+              : null;
+
+            // Fallback to name/code lookup if numeric ID lookup fails
+            if (!uuidLink) {
+              const distCode = (row.distribution_code || row['Dist Code'] || row.distribution || row.Distribution || '').toString().trim();
+              const distribution = distributions.find(d =>
+                d.code.toLowerCase() === distCode.toLowerCase() ||
+                d.name.toLowerCase() === distCode.toLowerCase() ||
+                d.id === row.distribution_id
+              );
+              uuidLink = distribution?.id || (typeof row.distribution_id === 'string' ? row.distribution_id : null);
+            }
+
+            if (!uuidLink) {
+              console.warn(`Row ${index + 1}: Could not resolve distribution for dist_id: ${numericDistId} or code: ${row.distribution_code}`);
+            }
+
+            return {
+              name: row.name || row.Name || row['Store Name'],
+              address: row.address || row.Address || row['Store Address'] || 'Imported Store',
+              phone: row.phone || row.Phone || row.Contact || null,
+              latitude: parseFloat(row.latitude || row.Lat || row.Latitude || '0'),
+              longitude: parseFloat(row.longitude || row.Lon || row.Long || row.Longitude || '0'),
+              distribution_id: uuidLink,
+              is_default: true,
+              customer_name: row.customer_name || row['Customer Name'] || null,
+              customer_type_id: row.customer_type_id ? Number(row.customer_type_id) : null,
+              area_name: row.area_name || row['Area Name'] || null,
+              pop_type: row.pop_type || row['Pop Type'] || null,
+              order_booker_name: row.order_booker_name || row['Order Booker Name'] || null,
+              ob_id: row.ob_id ? Number(row.ob_id) : null,
+              Selesmen_Name: row.Selesmen_Name || row.salesman_name || row['Salesman Name'] || null,
+              sm_id: row.sm_id ? Number(row.sm_id) : null,
+              Week_day_Name: row.Week_day_Name || row['Week Day Name'] || null,
+              ob_sheet_seq_no: row.ob_sheet_seq_no ? Number(row.ob_sheet_seq_no) : null,
+              GST_Status: row.GST_Status || row['GST Status'] || null,
+              dist_id: numericDistId
+            };
+          }).filter(s => s.name && s.distribution_id);
+
+          console.log(`Prepared ${storesToInsert.length} stores for insertion`);
+          if (storesToInsert.length > 0) {
+            console.log('Sample Store data (row 1):', JSON.stringify(storesToInsert[0]));
+          }
+
+          if (storesToInsert.length === 0) {
+            console.error('No valid stores found after processing CSV. Missing name or distribution_id mapping.');
+            Alert.alert('Error', 'No valid stores found. Ensure distributions exist and headers match (e.g., name, address, latitude, longitude, dist_id).');
+            setIsImporting(false);
+            return;
+          }
+
+          console.log('Inserting stores into Supabase...');
+          const { error } = await supabase
+            .from('stores')
+            .insert(storesToInsert);
+
+          if (error) {
+            console.error('Supabase Insert Error:', error);
+            Alert.alert('Import Failed', error.message);
+          } else {
+            console.log('Import successful! Refreshing UI...');
+            Alert.alert('Success', `Imported ${storesToInsert.length} stores successfully!`);
+            refreshData();
+          }
+          setIsImporting(false);
+          console.log('--- Store Import Process Finished ---');
+        },
+        error: (parseError: any) => {
+          console.error('PapaParse Parse Error:', parseError);
+          Alert.alert('Error', 'Failed to parse CSV: ' + parseError.message);
+          setIsImporting(false);
+        }
+      });
+    } catch (error: any) {
+      console.error('Unexpected error in handleImportCSV:', error);
+      Alert.alert('Error', 'An unexpected error occurred during import');
+      setIsImporting(false);
+    }
+  };
 
   // Image picker
   const pickImage = async () => {
@@ -946,6 +1105,17 @@ export default function StoresScreen() {
               <Text style={styles.headerTitle}>Stores</Text>
               <Text style={styles.headerSubtitle}>{stores.length} Total Stores</Text>
             </View>
+            <TouchableOpacity
+              style={[styles.headerAddBtn, { marginRight: 8 }]}
+              onPress={handleImportCSV}
+              disabled={isImporting}
+            >
+              {isImporting ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons name="cloud-upload" size={22} color="#fff" />
+              )}
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerAddBtn}
               onPress={() => setShowRegisterForm(true)}

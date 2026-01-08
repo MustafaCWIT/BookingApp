@@ -57,6 +57,18 @@ export interface AdminStore {
   registeredByName: string | null;
   distributionId: string;
   createdAt: string;
+  customerName?: string | null;
+  customerTypeId?: number | null;
+  areaName?: string | null;
+  popType?: string | null;
+  orderBookerName?: string | null;
+  obId?: number | null;
+  SelesmenName?: string | null;
+  smId?: number | null;
+  WeekDayName?: string | null;
+  obSheetSeqNo?: number | null;
+  GSTStatus?: string | null;
+  distId?: number | null;
 }
 
 export interface AdminProduct {
@@ -430,6 +442,18 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         registeredByName: store.users?.salesman_name || null,
         distributionId: store.distribution_id,
         createdAt: store.created_at,
+        customerName: store.customer_name,
+        customerTypeId: store.customer_type_id,
+        areaName: store.area_name,
+        popType: store.pop_type,
+        orderBookerName: store.order_booker_name,
+        obId: store.ob_id,
+        SelesmenName: store.Selesmen_Name,
+        smId: store.sm_id,
+        WeekDayName: store.Week_day_Name,
+        obSheetSeqNo: store.ob_sheet_seq_no,
+        GSTStatus: store.GST_Status,
+        distId: store.dist_id,
       }));
 
       setStores(mappedStores);

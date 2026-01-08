@@ -502,7 +502,7 @@ export default function HomeScreen() {
               <Text style={[styles.miniActionText, { color: '#fff' }]}>Resubmit</Text>
             </TouchableOpacity>
           )}
-          {item.status !== 'approved' && (
+          {(item.status === 'draft' || item.status === 'rejected') && (
             <TouchableOpacity
               style={[styles.miniActionBtn, { backgroundColor: '#ffebee' }]}
               onPress={() => handleDeleteOrder(item.id)}

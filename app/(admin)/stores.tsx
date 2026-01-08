@@ -22,7 +22,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
-import MapView, { Marker } from 'react-native-maps';
+import { MapComponent, MapMarker } from '../../components/MapComponent';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
@@ -590,7 +590,7 @@ export default function StoresScreen() {
                   <View style={styles.mapVisualContainer}>
                     {/* Map View */}
                     <View style={styles.mapContainer}>
-                      <MapView
+                      <MapComponent
                         style={styles.map}
                         initialRegion={{
                           latitude: latitude || 0,
@@ -609,7 +609,7 @@ export default function StoresScreen() {
                         pitchEnabled={false}
                         rotateEnabled={false}
                       >
-                        <Marker
+                        <MapMarker
                           key={`${latitude}-${longitude}-${storeName}`}
                           coordinate={{
                             latitude: latitude || 0,
@@ -620,7 +620,7 @@ export default function StoresScreen() {
                           title={storeName.trim() || 'New Store'}
                           description={capturedAddress}
                         />
-                      </MapView>
+                      </MapComponent>
 
                       {/* Text Overlay for Coordinates */}
                       <View style={styles.mapOverlay}>

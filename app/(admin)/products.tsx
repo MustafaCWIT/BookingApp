@@ -22,6 +22,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../../contexts/AdminContext';
 import { supabase } from '../../lib/supabase';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import Papa from 'papaparse';
 
 interface Product {
   id: string;
@@ -94,6 +97,7 @@ export default function ProductsScreen() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   // Get unique categories from existing products + default categories
   const existingCategories = [...new Set(products.map(p => p.category).filter(Boolean))];
@@ -108,6 +112,139 @@ export default function ProductsScreen() {
   useEffect(() => {
     fetchProducts();
   }, []);
+
+  const handleImportCSV = async () => {
+    console.log('Product CSV Import started');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['text/comma-separated-values', 'text/csv'],
+      });
+
+      console.log('Picker result:', JSON.stringify(result));
+
+      if (result.canceled) {
+        console.log('Import canceled');
+        return;
+      }
+
+      setIsImporting(true);
+      const fileUri = result.assets[0].uri;
+      console.log('File URI:', fileUri);
+
+      let csvString = '';
+      if (Platform.OS === 'web' && result.assets[0].file) {
+        console.log('Web environment detected, reading file object');
+        csvString = await result.assets[0].file.text();
+      } else {
+        console.log('Native environment detected, using FileSystem');
+        csvString = await FileSystem.readAsStringAsync(fileUri);
+      }
+
+      console.log('CSV String length:', csvString.length);
+      console.log('CSV Preview:', csvString.substring(0, 100));
+
+      Papa.parse(csvString, {
+        header: true,
+        skipEmptyLines: true,
+        complete: async (results) => {
+          console.log('PapaParse complete. Row count:', results.data.length);
+          const rawData = results.data as any[];
+
+          if (rawData.length === 0) {
+            console.error('CSV Data is empty');
+            Alert.alert('Error', 'CSV file is empty');
+            setIsImporting(false);
+            return;
+          }
+
+          // 1. Fetch current distributions for mapping numeric dist_id to UUID
+          console.log('Fetching distribution mapping table...');
+          const { data: distributionsMap, error: distMapError } = await supabase
+            .from('distributions')
+            .select('id, dist_id');
+
+          if (distMapError) {
+            console.error('Error fetching distributions for mapping:', distMapError);
+            Alert.alert('Import Error', 'Could not fetch distribution mapping. Please try again.');
+            setIsImporting(false);
+            return;
+          }
+
+          // Create a lookup object: { numeric_dist_id: uuid_id }
+          const distLookup: Record<number, string> = {};
+          distributionsMap?.forEach((d: any) => {
+            if (d.dist_id !== null) distLookup[d.dist_id] = d.id;
+          });
+          console.log('Mapping table ready:', JSON.stringify(distLookup));
+
+          // 2. Map CSV headers to database columns
+          const productsToInsert = rawData.map(row => {
+            const numericDistId = (row.dist_id || row.Dist_ID) ? Number(row.dist_id || row.Dist_ID) : null;
+
+            // Resolve the UUID distribution_id
+            const uuidLink = (numericDistId !== null && distLookup[numericDistId])
+              ? distLookup[numericDistId]
+              : (row.distribution_id || (filterDistributionId !== 'all' ? filterDistributionId : null));
+
+            // SAFE PRICE PARSING: Remove any currency symbols/commas and default to 0 if invalid
+            const rawPrice = (row.price || row.Price || '0').toString().replace(/[^\d.]/g, '');
+            const parsedPrice = parseFloat(rawPrice) || 0;
+
+            // SAFE STOCK PARSING
+            const rawStock = (row.stock || row.Stock || '0').toString().replace(/[^\d]/g, '');
+            const parsedStock = parseInt(rawStock, 10) || 0;
+
+            return {
+              name: (row.name || row.Name || 'Unnamed Product').toString(),
+              product_code: (row.product_code || row['Product Code'] || row.code || row.Code || 'MISSING_CODE').toString(),
+              price: parsedPrice,
+              category: row.category || row.Category || 'Uncategorized',
+              stock: parsedStock,
+              distribution_id: uuidLink,
+              product_id: (row.product_id || row.Product_ID) ? Number(row.product_id || row.Product_ID) : null,
+              dist_id: numericDistId,
+              image_url: (row.image_url === 'NULL' || !row.image_url) ? null : row.image_url,
+              is_active: true
+            };
+          }).filter(p => p.name && p.product_code && p.distribution_id);
+
+          console.log('Mapped products count:', productsToInsert.length);
+          console.log('Sample mapped product:', JSON.stringify(productsToInsert[0]));
+
+          if (productsToInsert.length === 0) {
+            console.error('No valid products found after mapping');
+            Alert.alert('Error', 'No valid products found in CSV. Ensure headers match (name, product_code, price, etc.)');
+            setIsImporting(false);
+            return;
+          }
+
+          console.log('Inserting all products into Supabase (No Constraints)...');
+          const { error } = await supabase
+            .from('products')
+            .insert(productsToInsert);
+
+          if (error) {
+            console.error('Supabase Error:', JSON.stringify(error));
+            Alert.alert('Import Failed', error.message);
+          } else {
+            console.log('Import successful!');
+            Alert.alert('Success', `Imported ${productsToInsert.length} products successfully!`);
+            fetchProducts();
+          }
+          setIsImporting(false);
+        },
+        error: (parseError: any) => {
+          console.error('PapaParse Error:', parseError);
+          Alert.alert('Error', 'Failed to parse CSV: ' + parseError.message);
+          setIsImporting(false);
+        }
+      });
+    } catch (error: any) {
+      console.error('Import process error:', error);
+      Alert.alert('Error', 'An unexpected error occurred during import');
+      setIsImporting(false);
+    }
+  };
 
   const fetchProducts = async () => {
     try {
@@ -541,6 +678,17 @@ export default function ProductsScreen() {
               <Text style={styles.headerTitle}>Products</Text>
               <Text style={styles.headerSubtitle}>{products.length} Total Products</Text>
             </View>
+            <TouchableOpacity
+              style={[styles.headerAddBtn, { marginRight: 8, backgroundColor: 'rgba(255,255,255,0.2)' }]}
+              onPress={handleImportCSV}
+              disabled={isImporting}
+            >
+              {isImporting ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons name="cloud-upload" size={22} color="#fff" />
+              )}
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerAddBtn}
               onPress={() => setAddModalVisible(true)}

@@ -110,6 +110,8 @@ export interface Database {
                     image_url: string | null;
                     is_active: boolean;
                     distribution_id: string;
+                    product_id: number | null;
+                    dist_id: number | null;
                     created_at: string;
                     updated_at: string;
                 };
@@ -123,6 +125,8 @@ export interface Database {
                     image_url?: string | null;
                     is_active?: boolean;
                     distribution_id: string;
+                    product_id?: number | null;
+                    dist_id?: number | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -136,6 +140,8 @@ export interface Database {
                     image_url?: string | null;
                     is_active?: boolean;
                     distribution_id?: string;
+                    product_id?: number | null;
+                    dist_id?: number | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -215,6 +221,9 @@ export interface Database {
                     code: string;
                     description: string | null;
                     is_active: boolean;
+                    dist_id: number | null;
+                    client_name: string | null;
+                    client_code: string | null;
                     created_at: string;
                     updated_at: string;
                 };
@@ -224,6 +233,9 @@ export interface Database {
                     code: string;
                     description?: string | null;
                     is_active?: boolean;
+                    dist_id?: number | null;
+                    client_name?: string | null;
+                    client_code?: string | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -233,6 +245,9 @@ export interface Database {
                     code?: string;
                     description?: string | null;
                     is_active?: boolean;
+                    dist_id?: number | null;
+                    client_name?: string | null;
+                    client_code?: string | null;
                     created_at?: string;
                     updated_at?: string;
                 };
@@ -268,6 +283,9 @@ export interface Distribution {
     code: string;
     description?: string;
     isActive: boolean;
+    distId?: number;
+    clientName?: string;
+    clientCode?: string;
 }
 
 export interface UserDistribution {

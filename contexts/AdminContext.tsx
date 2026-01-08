@@ -68,6 +68,8 @@ export interface AdminProduct {
   stock: number;
   distributionId: string | null;
   imageUrl: string | null;
+  productId?: number | null;
+  distId?: number | null;
 }
 
 export interface AdminStats {
@@ -437,15 +439,20 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const fetchProducts = async () => {
+    console.log('Fetching products from Supabase...');
     try {
       const { data, error } = await supabase
         .from('products')
         .select('*')
         .order('name');
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching products:', error);
+        throw error;
+      }
 
       if (data) {
+        console.log(`Fetched ${data.length} products successfully.`);
         const mappedProducts: AdminProduct[] = data.map((product) => ({
           id: product.id,
           name: product.name,
@@ -455,11 +462,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
           stock: product.stock,
           distributionId: product.distribution_id,
           imageUrl: product.image_url,
+          productId: product.product_id,
+          distId: product.dist_id,
         }));
         setProducts(mappedProducts);
       }
     } catch (error) {
-
+      console.error('Unexpected error in fetchProducts:', error);
     }
   };
 
@@ -867,16 +876,21 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const fetchDistributions = async () => {
+    console.log('Fetching distributions from Supabase...');
     try {
       const { data: distData, error: distError } = await supabase
         .from('distributions')
         .select('*')
         .order('name');
 
-      if (distError) throw distError;
+      if (distError) {
+        console.error('Error fetching distributions:', distError);
+        throw distError;
+      }
+
+      console.log(`Fetched ${distData.length} raw distributions. Loading stats...`);
 
       // Fetch counts for each distribution
-      // This is a bit expensive, in a real app we might want to paginate or use a view
       const distributionsWithStats = await Promise.all(distData.map(async (dist) => {
         const { count: userCount } = await supabase
           .from('user_distributions')
@@ -899,14 +913,19 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
           code: dist.code,
           description: dist.description,
           isActive: dist.is_active,
+          distId: dist.dist_id,
+          clientName: dist.client_name,
+          clientCode: dist.client_code,
           userCount: userCount || 0,
           storeCount: storeCount || 0,
           productCount: productCount || 0,
         };
       }));
 
+      console.log('Distributions with stats loaded successfully.');
       setDistributions(distributionsWithStats);
     } catch (error) {
+      console.error('Unexpected error in fetchDistributions:', error);
       throw error;
     }
   };

@@ -18,7 +18,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
-import MapView, { Marker } from 'react-native-maps';
+import { MapComponent, MapMarker } from '../../components/MapComponent';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -612,7 +612,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                                     <View style={styles.mapVisualContainer}>
                                         {/* Map View */}
                                         <View style={styles.mapContainer}>
-                                            <MapView
+                                            <MapComponent
                                                 style={styles.map}
                                                 initialRegion={{
                                                     latitude: latitude || 0,
@@ -631,7 +631,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                                                 pitchEnabled={false}
                                                 rotateEnabled={false}
                                             >
-                                                <Marker
+                                                <MapMarker
                                                     key={`${latitude}-${longitude}-${storeName}`} // Force update when pos or name changes
                                                     coordinate={{
                                                         latitude: latitude || 0,
@@ -642,7 +642,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                                                     title={storeName.trim() || 'New Customer Store'}
                                                     description={capturedAddress}
                                                 />
-                                            </MapView>
+                                            </MapComponent>
 
                                             {/* Text Overlay for Coordinates */}
                                             <View style={styles.mapOverlay}>

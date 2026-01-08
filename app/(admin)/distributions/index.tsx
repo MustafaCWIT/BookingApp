@@ -20,6 +20,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, AdminDistribution } from '../../../contexts/AdminContext';
 import { useRouter } from 'expo-router';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import Papa from 'papaparse';
+import { supabase } from '../../../lib/supabase';
 
 export default function DistributionsScreen() {
     const insets = useSafeAreaInsets();
@@ -37,6 +41,7 @@ export default function DistributionsScreen() {
     const [code, setCode] = useState('');
     const [description, setDescription] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isImporting, setIsImporting] = useState(false);
 
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -61,6 +66,99 @@ export default function DistributionsScreen() {
     const handleAddPress = () => {
         resetForm();
         setModalVisible(true);
+    };
+
+    const handleImportCSV = async () => {
+        console.log('CSV Import started');
+        try {
+            const result = await DocumentPicker.getDocumentAsync({
+                type: ['text/comma-separated-values', 'text/csv'],
+            });
+
+            console.log('Picker result:', JSON.stringify(result));
+
+            if (result.canceled) {
+                console.log('Import canceled');
+                return;
+            }
+
+            setIsImporting(true);
+            const fileUri = result.assets[0].uri;
+            console.log('File URI:', fileUri);
+
+            let csvString = '';
+            if (Platform.OS === 'web' && result.assets[0].file) {
+                console.log('Web environment detected, reading file object');
+                csvString = await result.assets[0].file.text();
+            } else {
+                console.log('Native environment detected, using FileSystem');
+                csvString = await FileSystem.readAsStringAsync(fileUri);
+            }
+
+            console.log('CSV String length:', csvString.length);
+            console.log('CSV Preview:', csvString.substring(0, 100));
+
+            Papa.parse(csvString, {
+                header: true,
+                skipEmptyLines: true,
+                complete: async (results) => {
+                    console.log('PapaParse complete. Row count:', results.data.length);
+                    const rawData = results.data as any[];
+
+                    if (rawData.length === 0) {
+                        console.error('CSV Data is empty');
+                        Alert.alert('Error', 'CSV file is empty');
+                        setIsImporting(false);
+                        return;
+                    }
+
+                    // Map CSV headers to database columns
+                    const distsToInsert = rawData.map(row => ({
+                        name: row.name || row.Name,
+                        code: row.code || row.Code || row['Distribution Code'],
+                        description: row.description || row.Description || '',
+                        dist_id: (row.dist_id || row.Dist_ID || row['Distribution ID']) ? Number(row.dist_id || row.Dist_ID || row['Distribution ID']) : null,
+                        client_name: row.client_name || row.Client_Name || row['Client Name'],
+                        client_code: row.client_code || row.Client_Code || row['Client Code'],
+                        is_active: true
+                    })).filter(d => d.name && d.code);
+
+                    console.log('Mapped distributions count:', distsToInsert.length);
+                    console.log('Sample mapped distribution:', JSON.stringify(distsToInsert[0]));
+
+                    if (distsToInsert.length === 0) {
+                        console.error('No valid distributions found after mapping');
+                        Alert.alert('Error', 'No valid distributions found in CSV. Ensure headers match (name, code, description, etc.)');
+                        setIsImporting(false);
+                        return;
+                    }
+
+                    console.log('Inserting into Supabase...');
+                    const { error } = await supabase
+                        .from('distributions')
+                        .insert(distsToInsert);
+
+                    if (error) {
+                        console.error('Supabase Error:', JSON.stringify(error));
+                        Alert.alert('Import Failed', error.message);
+                    } else {
+                        console.log('Import successful!');
+                        Alert.alert('Success', `Imported ${distsToInsert.length} distributions successfully!`);
+                        refreshData();
+                    }
+                    setIsImporting(false);
+                },
+                error: (parseError: any) => {
+                    console.error('PapaParse Error:', parseError);
+                    Alert.alert('Error', 'Failed to parse CSV: ' + parseError.message);
+                    setIsImporting(false);
+                }
+            });
+        } catch (error: any) {
+            console.error('Import process error:', error);
+            Alert.alert('Error', 'An unexpected error occurred during import');
+            setIsImporting(false);
+        }
     };
 
     const handleEditPress = (dist: AdminDistribution) => {
@@ -228,6 +326,17 @@ export default function DistributionsScreen() {
                         <Text style={styles.headerTitle}>Distributions</Text>
                         <Text style={styles.headerSubtitle}>{distributions.length} Total</Text>
                     </View>
+                    <TouchableOpacity
+                        style={[styles.headerAddBtn, { marginRight: 8, backgroundColor: 'rgba(255,255,255,0.2)' }]}
+                        onPress={handleImportCSV}
+                        disabled={isImporting}
+                    >
+                        {isImporting ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                        ) : (
+                            <Ionicons name="cloud-upload" size={22} color="#fff" />
+                        )}
+                    </TouchableOpacity>
                     <TouchableOpacity
                         style={styles.headerAddBtn}
                         onPress={handleAddPress}

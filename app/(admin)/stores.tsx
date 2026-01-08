@@ -31,6 +31,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { useAdmin, AdminStore } from '../../contexts/AdminContext';
 import { StoreImage } from '../../components/StoreImage';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 export default function StoresScreen() {
   const insets = useSafeAreaInsets();
@@ -1077,6 +1078,7 @@ export default function StoresScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

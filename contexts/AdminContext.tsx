@@ -93,6 +93,7 @@ export interface AdminStats {
   rejectedOrders: number;
   totalRevenue: number;
   totalStores: number;
+  totalProducts: number;
 }
 
 export interface NewStoreData {
@@ -205,6 +206,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
     rejectedOrders: 0,
     totalRevenue: 0,
     totalStores: 0,
+    totalProducts: 0,
   });
   const [loading, setLoading] = useState(false);
 
@@ -255,7 +257,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         { count: approvedOrders },
         { count: rejectedOrders },
         { data: revenueData },
-        { count: totalStores }
+        { count: totalStores },
+        { count: totalProducts }
       ] = await Promise.all([
         supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'salesman'),
         supabase.from('users').select('*', { count: 'exact', head: true }).eq('role', 'salesman').eq('is_active', true),
@@ -264,7 +267,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'approved'),
         supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'rejected'),
         supabase.from('orders').select('total_amount').eq('status', 'approved'),
-        supabase.from('stores').select('*', { count: 'exact', head: true })
+        supabase.from('stores').select('*', { count: 'exact', head: true }),
+        supabase.from('products').select('*', { count: 'exact', head: true })
       ]);
 
       const totalRevenue = revenueData?.reduce((sum, o) => sum + (o.total_amount || 0), 0) || 0;
@@ -278,6 +282,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         rejectedOrders: rejectedOrders || 0,
         totalRevenue,
         totalStores: totalStores || 0,
+        totalProducts: totalProducts || 0,
       });
 
     } catch (error) {

@@ -19,6 +19,7 @@ import * as Sharing from 'expo-sharing';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOrders, Order } from '../../contexts/OrdersContext';
 import { useDistributions } from '../../contexts/DistributionsContext';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 const { width } = Dimensions.get('window');
 
@@ -27,9 +28,10 @@ const { width } = Dimensions.get('window');
 const ExportScreen = () => {
   const insets = useSafeAreaInsets();
   const { salesmanId, salesmanName } = useAuth();
-  const { getUnexportedOrders, deleteOrders, orders } = useOrders();
-  const { distributions } = useDistributions();
+  const { getUnexportedOrders, deleteOrders, orders, loading: ordersLoading } = useOrders();
+  const { distributions, loading: distsLoading } = useDistributions();
   const [isExporting, setIsExporting] = useState(false);
+  const loading = ordersLoading || distsLoading || isExporting;
   const [exportSuccess, setExportSuccess] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
@@ -422,6 +424,7 @@ const ExportScreen = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>

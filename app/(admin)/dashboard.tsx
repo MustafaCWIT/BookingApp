@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAdmin, AdminOrder } from '../../contexts/AdminContext';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 export default function AdminDashboard() {
   const insets = useSafeAreaInsets();
@@ -149,6 +150,7 @@ export default function AdminDashboard() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

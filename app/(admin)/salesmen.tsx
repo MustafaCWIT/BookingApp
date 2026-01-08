@@ -19,6 +19,12 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, AdminSalesman, AdminDistribution } from '../../contexts/AdminContext';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
+import Papa from 'papaparse';
+import { supabase } from '../../lib/supabase';
+import { hashPin } from '../../utils/pinUtils';
 
 export default function SalesmenScreen() {
   const insets = useSafeAreaInsets();
@@ -41,6 +47,7 @@ export default function SalesmenScreen() {
   const [newSalesmanDistributionId, setNewSalesmanDistributionId] = useState('');
   const [distModalVisible, setDistModalVisible] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   const formatCurrency = (amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
@@ -145,6 +152,140 @@ export default function SalesmenScreen() {
     setNewSalesmanPhone('');
     setNewSalesmanPin('');
     setNewSalesmanDistributionId('');
+  };
+
+  const handleImportCSV = async () => {
+    console.log('--- Salesman CSV Import Started ---');
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['text/comma-separated-values', 'text/csv'],
+      });
+
+      if (result.canceled) {
+        console.log('Import canceled by user');
+        return;
+      }
+
+      setIsImporting(true);
+      const fileUri = result.assets[0].uri;
+
+      let csvString = '';
+      if (Platform.OS === 'web' && (result.assets[0] as any).file) {
+        csvString = await (result.assets[0] as any).file.text();
+      } else {
+        csvString = await FileSystem.readAsStringAsync(fileUri);
+      }
+
+      Papa.parse(csvString, {
+        header: true,
+        skipEmptyLines: true,
+        complete: async (results) => {
+          const rawData = results.data as any[];
+          if (rawData.length === 0) {
+            Alert.alert('Error', 'CSV file is empty');
+            setIsImporting(false);
+            return;
+          }
+
+          // Fetch distribution mapping
+          const { data: distMap } = await supabase.from('distributions').select('id, dist_id, code, name');
+
+          const salesmenToInsert: any[] = [];
+          const userDistributionsToInsert: any[] = [];
+
+          for (const row of rawData) {
+            const sId = (row.salesman_id || row.salesmanId || row['Salesman ID'] || '').toString().trim();
+            const sName = (row.salesman_name || row.salesmanName || row['Salesman Name'] || '').toString().trim();
+            const sPin = (row.pin || row.PIN || '1234').toString().trim();
+            const numericDistId = row.dist_id || row.Dist_ID ? Number(row.dist_id || row.Dist_ID) : null;
+
+            if (!sId || !sName) continue;
+
+            // Find distribution
+            const distribution = distMap?.find(d =>
+              (numericDistId !== null && d.dist_id === numericDistId) ||
+              d.code.toLowerCase() === (row.distribution_code || '').toString().toLowerCase() ||
+              d.name.toLowerCase() === (row.distribution_name || '').toString().toLowerCase()
+            );
+
+            if (!distribution) {
+              console.warn(`Could not find distribution for salesman ${sName}`);
+              continue;
+            }
+
+            const hashedPin = await hashPin(sPin);
+
+            // We need to insert users first to get their IDs, or we can use a transaction/batch if possible.
+            // Supabase doesn't support complex multi-table transactions in one call easily without RPC.
+            // We'll insert users, get IDs, then insert user_distributions.
+            salesmenToInsert.push({
+              salesman_id: sId,
+              salesman_name: sName,
+              email: row.email || null,
+              phone: row.phone || null,
+              pin: hashedPin,
+              role: 'salesman',
+              is_active: true
+            });
+
+            // Note: We'll need the user IDs after insertion to populate userDistributionsToInsert.
+            // Since batch insert returns data, we can map them.
+          }
+
+          if (salesmenToInsert.length === 0) {
+            Alert.alert('Error', 'No valid salesmen found in CSV');
+            setIsImporting(false);
+            return;
+          }
+
+          // Insert users
+          const { data: insertedUsers, error: userError } = await supabase
+            .from('users')
+            .insert(salesmenToInsert)
+            .select();
+
+          if (userError) {
+            Alert.alert('Import Failed', userError.message);
+          } else if (insertedUsers) {
+            // Map users to their distributions
+            const userDists = insertedUsers.map(user => {
+              const originalRow = rawData.find(r =>
+                (r.salesman_id || r.salesmanId || r['Salesman ID'] || '').toString().trim() === user.salesman_id
+              );
+              const numericDistId = originalRow.dist_id || originalRow.Dist_ID ? Number(originalRow.dist_id || originalRow.Dist_ID) : null;
+
+              const distribution = distMap?.find(d =>
+                (numericDistId !== null && d.dist_id === numericDistId) ||
+                d.code.toLowerCase() === (originalRow.distribution_code || '').toString().toLowerCase() ||
+                d.name.toLowerCase() === (originalRow.distribution_name || '').toString().toLowerCase()
+              );
+
+              return {
+                user_id: user.id,
+                distribution_id: distribution?.id,
+                is_default: true
+              };
+            }).filter(ud => ud.distribution_id);
+
+            if (userDists.length > 0) {
+              const { error: udError } = await supabase.from('user_distributions').insert(userDists);
+              if (udError) console.error('Error inserting user distributions:', udError);
+            }
+
+            Alert.alert('Success', `Imported ${insertedUsers.length} salesmen successfully!`);
+            refreshData();
+          }
+          setIsImporting(false);
+        },
+        error: (err: any) => {
+          Alert.alert('Error', 'Failed to parse CSV');
+          setIsImporting(false);
+        }
+      });
+    } catch (error) {
+      Alert.alert('Error', 'An unexpected error occurred');
+      setIsImporting(false);
+    }
   };
 
   const handleAddSalesman = async () => {
@@ -505,6 +646,7 @@ export default function SalesmenScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
@@ -535,6 +677,17 @@ export default function SalesmenScreen() {
               <Text style={styles.headerTitle}>Salesmen</Text>
               <Text style={styles.headerSubtitle}>{salesmen.length} Total</Text>
             </View>
+            <TouchableOpacity
+              style={[styles.headerAddBtn, { marginRight: 8 }]}
+              onPress={handleImportCSV}
+              disabled={isImporting}
+            >
+              {isImporting ? (
+                <ActivityIndicator size="small" color="#fff" />
+              ) : (
+                <Ionicons name="cloud-upload" size={22} color="#fff" />
+              )}
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.headerAddBtn}
               onPress={() => setShowRegisterForm(true)}

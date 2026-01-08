@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, AdminOrder, OrderStatus } from '../../contexts/AdminContext';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 const statusConfig = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
@@ -218,6 +219,7 @@ export default function OrdersScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

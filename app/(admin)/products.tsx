@@ -22,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../../contexts/AdminContext';
 import { supabase } from '../../lib/supabase';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import Papa from 'papaparse';
@@ -68,7 +69,7 @@ const formatCurrency = (amount: number) => {
 
 export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
-  const { distributions } = useAdmin();
+  const { distributions, stats, refreshData } = useAdmin();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -230,6 +231,7 @@ export default function ProductsScreen() {
             console.log('Import successful!');
             Alert.alert('Success', `Imported ${productsToInsert.length} products successfully!`);
             fetchProducts();
+            refreshData();
           }
           setIsImporting(false);
         },
@@ -356,6 +358,7 @@ export default function ProductsScreen() {
               if (error) throw error;
 
               setProducts(prev => prev.filter(p => !selectedProducts.has(p.id)));
+              refreshData();
               Alert.alert('Success', `${selectedProducts.size} product${selectedProducts.size > 1 ? 's' : ''} deleted successfully`);
               clearSelection();
             } catch (error) {
@@ -521,6 +524,7 @@ export default function ProductsScreen() {
         imageUrl,
         distributionId: newProductDistributionId,
       });
+      refreshData();
       Alert.alert('Success', 'Product added successfully');
       setAddModalVisible(false);
       resetAddForm();
@@ -646,6 +650,7 @@ export default function ProductsScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
@@ -676,7 +681,7 @@ export default function ProductsScreen() {
           <View style={styles.headerRow}>
             <View style={styles.headerContent}>
               <Text style={styles.headerTitle}>Products</Text>
-              <Text style={styles.headerSubtitle}>{products.length} Total Products</Text>
+              <Text style={styles.headerSubtitle}>{stats.totalProducts} Total Products</Text>
             </View>
             <TouchableOpacity
               style={[styles.headerAddBtn, { marginRight: 8, backgroundColor: 'rgba(255,255,255,0.2)' }]}

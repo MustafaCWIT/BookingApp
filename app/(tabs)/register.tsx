@@ -28,11 +28,12 @@ import { StoreImage } from '../../components/StoreImage';
 import { useDistributions } from '../../contexts/DistributionsContext';
 import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
 import { Distribution } from '../../lib/supabase';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 import { useRef } from 'react'; const RegisterScreen = () => {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const [showRegisterForm, setShowRegisterForm] = useState(false);
-    const { addStore, updateStore, deleteStore, getRegisteredStores, refreshStores } = useStores();
+    const { addStore, updateStore, deleteStore, getRegisteredStores, refreshStores, loading: storesLoading } = useStores();
     const [editingStore, setEditingStore] = useState<Store | null>(null);
     const [distributionModalVisible, setDistributionModalVisible] = useState(false);
     const registeredStores = getRegisteredStores();
@@ -96,7 +97,8 @@ import { useRef } from 'react'; const RegisterScreen = () => {
     const [isUploading, setIsUploading] = useState(false);
 
     // Distribution State
-    const { distributions, selectedDistribution, selectDistribution } = useDistributions();
+    const { distributions, selectedDistribution, selectDistribution, loading: distsLoading } = useDistributions();
+    const loading = storesLoading || distsLoading || isSubmitting || isUploading;
     const [selectedDistId, setSelectedDistId] = useState<string | null>(null);
     const [distModalVisible, setDistModalVisible] = useState(false);
     const [distError, setDistError] = useState('');
@@ -464,6 +466,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
+            <LoadingOverlay visible={loading} />
 
             {/* Header */}
             <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>

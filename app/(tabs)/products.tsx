@@ -27,6 +27,7 @@ import { useProducts } from '../../contexts/ProductsContext';
 import { StoreImage } from '../../components/StoreImage';
 import { useDistributions } from '../../contexts/DistributionsContext';
 import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
+import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 const { width, height } = Dimensions.get('window');
 
@@ -42,8 +43,9 @@ const ProductSelectionScreen = () => {
   const navigation = useNavigation();
   const { cart, addToCart, removeFromCart, updateCartItem, clearCart, getCartTotal, getCartItemQuantity } = useCart();
   const { addOrder } = useOrders();
-  const { getAllStores } = useStores();
-  const { products } = useProducts();
+  const { products, loading: productsLoading } = useProducts();
+  const { getAllStores, loading: storesLoading } = useStores();
+
   const stores = getAllStores();
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [storeModalVisible, setStoreModalVisible] = useState(false);
@@ -53,7 +55,8 @@ const ProductSelectionScreen = () => {
   const [cartVisible, setCartVisible] = useState(false);
   const [distributionModalVisible, setDistributionModalVisible] = useState(false);
   const cartAnimation = useRef(new Animated.Value(0)).current;
-  const { selectedDistribution, selectDistribution, distributions } = useDistributions();
+  const { selectedDistribution, selectDistribution, distributions, loading: distsLoading } = useDistributions();
+  const loading = productsLoading || storesLoading || distsLoading;
 
   // Hide bottom tab bar when modals are open
   useEffect(() => {
@@ -627,6 +630,7 @@ const ProductSelectionScreen = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
+      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>

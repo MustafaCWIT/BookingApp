@@ -29,7 +29,7 @@ import { LoadingOverlay } from '../../../components/LoadingOverlay';
 export default function DistributionsScreen() {
     const insets = useSafeAreaInsets();
     const router = useRouter();
-    const { distributions, loading, refreshData, addDistribution, updateDistribution, toggleDistributionStatus, deleteDistribution } = useAdmin();
+    const { distributions, loading, loadingDistributions, refreshData, addDistribution, updateDistribution, toggleDistributionStatus, deleteDistribution } = useAdmin();
     const [searchQuery, setSearchQuery] = useState('');
 
     // Edit/Add State
@@ -320,7 +320,7 @@ export default function DistributionsScreen() {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-            <LoadingOverlay visible={loading} />
+            <LoadingOverlay visible={loadingDistributions || isSubmitting || isImporting} />
 
             <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
                 <View style={styles.headerRow}>

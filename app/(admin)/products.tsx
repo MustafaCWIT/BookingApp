@@ -69,7 +69,7 @@ const formatCurrency = (amount: number) => {
 
 export default function ProductsScreen() {
   const insets = useSafeAreaInsets();
-  const { distributions, stats, refreshData } = useAdmin();
+  const { distributions, loadingProducts: contextLoadingProducts, stats, refreshData } = useAdmin();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -650,7 +650,7 @@ export default function ProductsScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={loading} />
+      <LoadingOverlay visible={contextLoadingProducts || loading} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

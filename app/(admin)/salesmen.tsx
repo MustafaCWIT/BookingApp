@@ -28,7 +28,7 @@ import { hashPin } from '../../utils/pinUtils';
 
 export default function SalesmenScreen() {
   const insets = useSafeAreaInsets();
-  const { salesmen, distributions, loading, refreshData, addSalesman, deleteSalesmen, updateSalesmanStatus } = useAdmin();
+  const { salesmen, distributions, loading, loadingSalesmen, refreshData, addSalesman, deleteSalesmen, updateSalesmanStatus } = useAdmin();
   const [searchQuery, setSearchQuery] = useState('');
 
   // Selection mode state
@@ -646,9 +646,7 @@ export default function SalesmenScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={loading} />
-
-      {/* Header */}
+      <LoadingOverlay visible={loadingSalesmen || isDeleting || isAdding || isImporting} />
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
         {selectionMode ? (
           <View style={styles.selectionHeader}>

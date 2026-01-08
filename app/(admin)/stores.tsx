@@ -35,7 +35,7 @@ import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 export default function StoresScreen() {
   const insets = useSafeAreaInsets();
-  const { stores, distributions, loading, refreshData, deleteStores, addStore, stats } = useAdmin();
+  const { stores, distributions, loading, loadingStores, refreshData, deleteStores, addStore, stats } = useAdmin();
   const [selectedDistributionId, setSelectedDistributionId] = useState('');
   const [distModalVisible, setDistModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1078,7 +1078,7 @@ export default function StoresScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={loading} />
+      <LoadingOverlay visible={loadingStores} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

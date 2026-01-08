@@ -261,17 +261,25 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const getOrdersByStatus = (status: OrderStatus | 'all'): Order[] => {
-    if (status === 'all') return orders;
-    return orders.filter((order) => order.status === status);
+    let filtered = orders;
+    if (selectedDistribution) {
+      filtered = filtered.filter(order => order.distributionId === selectedDistribution.id);
+    }
+    if (status === 'all') return filtered;
+    return filtered.filter((order) => order.status === status);
   };
 
   const getOrderStats = () => {
+    const filteredOrders = selectedDistribution
+      ? orders.filter(o => o.distributionId === selectedDistribution.id)
+      : orders;
+
     return {
-      draft: orders.filter((o) => o.status === 'draft').length,
-      pending: orders.filter((o) => o.status === 'pending').length,
-      approved: orders.filter((o) => o.status === 'approved').length,
-      rejected: orders.filter((o) => o.status === 'rejected').length,
-      total: orders.reduce((sum, o) => sum + o.totalAmount, 0),
+      draft: filteredOrders.filter((o) => o.status === 'draft').length,
+      pending: filteredOrders.filter((o) => o.status === 'pending').length,
+      approved: filteredOrders.filter((o) => o.status === 'approved').length,
+      rejected: filteredOrders.filter((o) => o.status === 'rejected').length,
+      total: filteredOrders.reduce((sum, o) => sum + o.totalAmount, 0),
     };
   };
 

@@ -38,8 +38,7 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                 .order('name');
 
             if (distError) {
-                console.error('Error fetching distributions:', distError);
-                return;
+                throw distError;
             }
 
             // Fetch user's distribution assignments
@@ -53,7 +52,7 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                 .eq('user_id', userId);
 
             if (userDistError) {
-                console.error('Error fetching user distributions:', userDistError);
+
             }
 
             if (allDistData) {
@@ -111,7 +110,7 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                 }
             }
         } catch (error) {
-            console.error('Error in fetchUserDistributions:', error);
+
         } finally {
             setLoading(false);
         }

@@ -27,7 +27,7 @@ const { width } = Dimensions.get('window');
 const ExportScreen = () => {
   const insets = useSafeAreaInsets();
   const { salesmanId, salesmanName } = useAuth();
-  const { getUnexportedOrders, markOrdersAsExported, orders } = useOrders();
+  const { getUnexportedOrders, deleteOrders, orders } = useOrders();
   const { distributions } = useDistributions();
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
@@ -242,9 +242,9 @@ const ExportScreen = () => {
           window.document.body.removeChild(link);
           URL.revokeObjectURL(url);
 
-          // Mark orders as exported
+          // Delete orders after export
           const orderIds = unexportedOrders.map(o => o.id);
-          await markOrdersAsExported(orderIds);
+          await deleteOrders(orderIds);
 
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
@@ -281,34 +281,28 @@ const ExportScreen = () => {
             dialogTitle: 'Share Orders Export',
             UTI: 'public.comma-separated-values-text',
           });
-
-          // Mark orders as exported
-          const orderIds = unexportedOrders.map(o => o.id);
-          await markOrdersAsExported(orderIds);
-
-          setExportSuccess(true);
-          setTimeout(() => setExportSuccess(false), 3000);
         } else {
           // On platforms without sharing, show success message with file path
-          // Mark orders as exported
-          const orderIds = unexportedOrders.map(o => o.id);
-          await markOrdersAsExported(orderIds);
-
           Alert.alert(
             'Export Ready',
             `File saved:\n\n${fileName}\n\nLocation: ${docDir}\n\nYou can find it in your device's file system.`
           );
-          setExportSuccess(true);
-          setTimeout(() => setExportSuccess(false), 3000);
         }
-      } catch (shareError) {
-        // Sharing failed but file was written - still mark as exported
+
+        // After successful share or save, delete the processed orders
         const orderIds = unexportedOrders.map(o => o.id);
-        await markOrdersAsExported(orderIds);
+        await deleteOrders(orderIds);
+
+        setExportSuccess(true);
+        setTimeout(() => setExportSuccess(false), 3000);
+      } catch (shareError) {
+        // Sharing failed but file was already written - still delete processed orders as the file is on disk
+        const orderIds = unexportedOrders.map(o => o.id);
+        await deleteOrders(orderIds);
 
         Alert.alert(
-          'Export Complete',
-          `File saved successfully!\n\n${fileName}\n\nLocation: ${docDir}\n\nThe file is saved in your device's file system.`
+          'Export Complete & List Cleared',
+          `File saved successfully!\n\n${fileName}\n\nProcessed orders have been cleared from your list.`
         );
         setExportSuccess(true);
         setTimeout(() => setExportSuccess(false), 3000);
@@ -513,7 +507,7 @@ const ExportScreen = () => {
         {exportSuccess && (
           <View style={styles.successBanner}>
             <Ionicons name="checkmark-circle" size={20} color="#4caf50" />
-            <Text style={styles.successText}>Orders exported successfully!</Text>
+            <Text style={styles.successText}>Orders exported and cleared!</Text>
           </View>
         )}
 

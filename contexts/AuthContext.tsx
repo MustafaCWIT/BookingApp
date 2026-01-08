@@ -84,7 +84,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setEmail(data.email);
         setPhone(data.phone);
         setRole(data.role || 'salesman');
-        console.log(`User profile fetched. Role: ${data.role}, isAdmin: ${data.role === 'admin'}`);
+
       }
     } catch (error) {
       // Silent fail on session restore

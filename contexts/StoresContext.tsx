@@ -52,7 +52,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             const { data, error } = await query.order('name');
 
             if (error) {
-                console.error('Error fetching stores:', error);
+
                 return;
             }
 
@@ -72,7 +72,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 setStores(mappedStores);
             }
         } catch (error) {
-            console.error('Error in fetchStores:', error);
+
         } finally {
             setLoading(false);
         }
@@ -93,7 +93,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     // Add new store to Supabase
     const addStore = async (store: Omit<Store, 'id'>) => {
         if (!userId || !selectedDistribution) {
-            console.error('User ID or selected distribution is missing');
+
             return;
         }
 
@@ -206,7 +206,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 });
             }
         } catch (error) {
-            console.error('Error updating store:', error);
+
             throw error;
         }
     };
@@ -220,14 +220,14 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 .eq('id', id);
 
             if (error) {
-                console.error('Error deleting store:', error);
+
                 throw error;
             }
 
             // Update local state
             setStores((prevStores) => prevStores.filter((store) => store.id !== id));
         } catch (error) {
-            console.error('Error deleting store:', error);
+
             throw error;
         }
     };

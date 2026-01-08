@@ -45,7 +45,7 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
             const { data, error } = await query.order('name');
 
             if (error) {
-                console.error('Error fetching products:', error);
+
                 return;
             }
 
@@ -63,7 +63,7 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
                 setProducts(mappedProducts);
             }
         } catch (error) {
-            console.error('Error in fetchProducts:', error);
+
         } finally {
             setLoading(false);
         }

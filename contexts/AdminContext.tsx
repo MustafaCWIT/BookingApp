@@ -202,10 +202,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchAllData = async () => {
     if (!isAdmin) {
-      console.log(' [AdminContext] Not an admin, skipping fetchAllData');
       return;
     }
-    console.log(' [AdminContext] Admin detected, fetching all data...');
     setLoading(true);
     try {
       // First, fetch basic stats quickly
@@ -222,12 +220,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       const failures = results.filter(r => r.status === 'rejected');
       if (failures.length > 0) {
-        console.warn(` [AdminContext] ${failures.length} fetch operations failed`);
+
       }
 
-      console.log(' [AdminContext] Finished fetching initial data batch');
     } catch (error) {
-      console.error(' [AdminContext] Critical error in fetchAllData:', error);
+
     } finally {
       setLoading(false);
     }
@@ -235,7 +232,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   const fetchStats = async () => {
     try {
-      console.log(' [AdminContext] Fetching basic stats...');
 
       const [
         { count: totalSalesmen },
@@ -270,16 +266,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         totalStores: totalStores || 0,
       });
 
-      console.log(' [AdminContext] Basic stats fetched successfully');
     } catch (error) {
-      console.error(' [AdminContext] Error fetching stats:', error);
+
     }
   };
 
   const fetchSalesmen = async () => {
     try {
-      console.log(' [AdminContext] Fetching salesmen...');
-      // Fetch all users who are salesmen
       const { data: usersData, error: usersError } = await supabase
         .from('users')
         .select('*')
@@ -287,24 +280,18 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (usersError) {
-        console.error(' [AdminContext] Supabase error fetching salesmen:', usersError);
+
         return;
       }
 
-      console.log(` [AdminContext] Received ${usersData?.length || 0} salesmen from database`);
-
       if (usersData && usersData.length > 0) {
-        // Fetch all orders in one query
         const { data: allOrders } = await supabase
           .from('orders')
           .select('user_id, total_amount');
 
-        // Fetch all stores in one query
         const { data: allStores } = await supabase
           .from('stores')
           .select('registered_by');
-
-        // Build maps for quick lookup
         const ordersByUser = new Map<string, { count: number; revenue: number }>();
         const storesByUser = new Map<string, number>();
 
@@ -346,17 +333,17 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
         setSalesmen(salesmenWithStats);
       } else {
-        console.log(' [AdminContext] No salesmen found');
+
         setSalesmen([]);
       }
     } catch (error) {
-      console.error(' [AdminContext] Error fetching salesmen:', error);
+
     }
   };
 
   const fetchOrders = async () => {
     try {
-      console.log(' [AdminContext] Fetching orders...');
+
       const { data, error } = await supabase
         .from('orders')
         .select(`
@@ -371,11 +358,9 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error(' [AdminContext] Supabase error fetching orders:', error);
+
         return;
       }
-
-      console.log(` [AdminContext] Received ${data?.length || 0} orders from database`);
 
       const mappedOrders: AdminOrder[] = (data || []).map((order: any, index: number) => ({
         id: order.id,
@@ -412,16 +397,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       setOrders(mappedOrders);
-      console.log(` [AdminContext] Fetched ${mappedOrders.length} orders`);
     } catch (error) {
-      console.error(' [AdminContext] Error fetching orders:', error);
+
     }
   };
 
   const fetchStores = async () => {
     try {
-      console.log(' [AdminContext] Fetching stores...');
-      // Fetch all stores with registered user info
       const { data, error } = await supabase
         .from('stores')
         .select(`
@@ -431,11 +413,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('created_at', { ascending: false });
 
       if (error) {
-        console.error(' [AdminContext] Supabase error fetching stores:', error);
         return;
       }
-
-      console.log(` [AdminContext] Received ${data?.length || 0} stores from database`);
 
       const mappedStores: AdminStore[] = (data || []).map((store: any) => ({
         id: store.id,
@@ -452,9 +431,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       setStores(mappedStores);
-      console.log(` [AdminContext] Fetched ${mappedStores.length} stores`);
     } catch (error) {
-      console.error(' [AdminContext] Error fetching stores:', error);
+
     }
   };
 
@@ -481,7 +459,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         setProducts(mappedProducts);
       }
     } catch (error) {
-      console.error('Error fetching products:', error);
+
     }
   };
 
@@ -521,7 +499,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Final sync with server to ensure accuracy
       fetchStats();
     } catch (error) {
-      console.error(' [AdminContext] Error approving order:', error);
       // Revert local state on error
       fetchAllData();
       throw error;
@@ -556,7 +533,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Final sync with server
       fetchStats();
     } catch (error) {
-      console.error(' [AdminContext] Error rejecting order:', error);
       fetchAllData();
       throw error;
     }
@@ -614,7 +590,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Refresh distribution counts
       fetchDistributions();
     } catch (error) {
-      console.error('Error deleting salesmen:', error);
+
       throw error;
     }
   };
@@ -641,7 +617,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         activeSalesmen: isActive ? prev.activeSalesmen + 1 : prev.activeSalesmen - 1,
       }));
     } catch (error) {
-      console.error('Error updating salesman status:', error);
       throw error;
     }
   };
@@ -694,7 +669,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Refresh distribution counts
       fetchDistributions();
     } catch (error) {
-      console.error('Error adding store:', error);
+
       throw error;
     }
   };
@@ -772,7 +747,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Refresh distribution counts
       fetchDistributions();
     } catch (error) {
-      console.error('Error adding salesman:', error);
+
       throw error;
     }
   };
@@ -887,7 +862,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         }));
       }
     } catch (error) {
-      console.error('Error creating order:', error);
       throw error;
     }
   };
@@ -932,9 +906,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       setDistributions(distributionsWithStats);
-      console.log(`Fetched ${distributionsWithStats.length} distributions`);
     } catch (error) {
-      console.error('Error fetching distributions:', error);
+      throw error;
     }
   };
 
@@ -966,7 +939,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       setDistributions(prev => [...prev, adminDist].sort((a, b) => a.name.localeCompare(b.name)));
     } catch (error) {
-      console.error('Error adding distribution:', error);
       throw error;
     }
   };
@@ -988,7 +960,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         d.id === id ? { ...d, ...data } : d
       ));
     } catch (error) {
-      console.error('Error updating distribution:', error);
       throw error;
     }
   };
@@ -1006,7 +977,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         d.id === id ? { ...d, isActive } : d
       ));
     } catch (error) {
-      console.error('Error toggling distribution status:', error);
       throw error;
     }
   };
@@ -1030,7 +1000,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       setDistributions(prev => prev.filter(d => d.id !== id));
     } catch (error) {
-      console.error('Error deleting distribution:', error);
+
       throw error;
     }
   };
@@ -1061,7 +1031,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         assignedAt: item.created_at,
       }));
     } catch (error) {
-      console.error('Error fetching distribution users:', error);
+
       throw error;
     }
   };
@@ -1092,7 +1062,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Refresh distributions counts
       fetchDistributions();
     } catch (error) {
-      console.error('Error assigning user to distribution:', error);
+
       throw error;
     }
   };
@@ -1109,7 +1079,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       // Refresh distributions counts
       fetchDistributions();
     } catch (error) {
-      console.error('Error removing user from distribution:', error);
+
       throw error;
     }
   };
@@ -1130,7 +1100,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       fetchDistributions();
     } catch (error) {
-      console.error('Error assigning store to distribution:', error);
       throw error;
     }
   };
@@ -1150,7 +1119,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       fetchDistributions();
     } catch (error) {
-      console.error('Error removing store from distribution:', error);
+
       throw error;
     }
   };
@@ -1170,7 +1139,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       fetchDistributions();
     } catch (error) {
-      console.error('Error assigning product to distribution:', error);
       throw error;
     }
   };
@@ -1190,7 +1158,6 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
       fetchDistributions();
     } catch (error) {
-      console.error('Error removing product from distribution:', error);
       throw error;
     }
   };

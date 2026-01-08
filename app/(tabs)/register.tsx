@@ -101,15 +101,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
     const [distModalVisible, setDistModalVisible] = useState(false);
     const [distError, setDistError] = useState('');
 
-    // Debug logging for stores
-    console.log('[RegisterScreen] =================================');
-    console.log('[RegisterScreen] Selected Distribution:', selectedDistribution?.name, selectedDistribution?.id);
-    console.log('[RegisterScreen] Registered Stores Count:', registeredStores.length);
-    console.log('[RegisterScreen] Registered Stores:', registeredStores.map(s => ({
-        id: s.id,
-        name: s.name,
-        distributionId: s.distributionId
-    })));
+
 
     // Default distribution to global selected one when opening form
     useEffect(() => {
@@ -286,7 +278,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                 setCapturedAddress('Address not found');
             }
         } catch (geoError) {
-            console.log('Reverse geocoding failed', geoError);
+
             setCapturedAddress('Address fetch failed');
         }
     };
@@ -302,7 +294,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                 setLongitude(newLon);
             }
         } catch (error) {
-            console.log('Geocoding failed', error);
+
         }
     };
 

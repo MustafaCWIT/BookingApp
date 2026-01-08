@@ -37,6 +37,7 @@ interface OrdersContextType {
   addOrder: (order: Omit<Order, 'id' | 'date' | 'time' | 'exported' | 'locationVerified'> & { locationVerified: boolean }) => Promise<void>;
   updateOrder: (id: string, updates: Partial<Order>) => Promise<void>;
   deleteOrder: (id: string) => Promise<void>;
+  deleteOrders: (ids: string[]) => Promise<void>;
   getOrdersByStatus: (status: OrderStatus | 'all') => Order[];
   getOrderStats: () => {
     draft: number;
@@ -237,6 +238,28 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const deleteOrders = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    try {
+      setLoading(true);
+      const { error } = await supabase
+        .from('orders')
+        .delete()
+        .in('id', ids);
+
+      if (error) {
+        throw error;
+      }
+
+      // Optimistic update
+      setOrders((prev) => prev.filter((order) => !ids.includes(order.id)));
+    } catch (error) {
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getOrdersByStatus = (status: OrderStatus | 'all'): Order[] => {
     if (status === 'all') return orders;
     return orders.filter((order) => order.status === status);
@@ -293,6 +316,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
         addOrder,
         updateOrder,
         deleteOrder,
+        deleteOrders,
         getOrdersByStatus,
         getOrderStats,
         getUnexportedOrders,

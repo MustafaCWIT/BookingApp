@@ -317,7 +317,7 @@ export default function StoresScreen() {
         setCapturedAddress('Address not found');
       }
     } catch (geoError) {
-      console.log('Reverse geocoding failed', geoError);
+
       setCapturedAddress('Address fetch failed');
     }
   };
@@ -333,7 +333,7 @@ export default function StoresScreen() {
         setLongitude(newLon);
       }
     } catch (error) {
-      console.log('Geocoding failed', error);
+
     }
   };
 

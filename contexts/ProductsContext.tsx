@@ -61,7 +61,7 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
 
             if (error) {
                 // if error and we have cached data, we are fine, otherwise...
-                if (!cachedProducts) console.error("Fetch error and no cache:", error);
+                if (!cachedProducts) 
                 return;
             }
 

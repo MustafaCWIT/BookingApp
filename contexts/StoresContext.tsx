@@ -67,7 +67,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             const { data, error } = await query.order('name');
 
             if (error) {
-                if (!cachedStores) console.error("Fetch stores error:", error);
+                if (!cachedStores) 
                 return;
             }
 

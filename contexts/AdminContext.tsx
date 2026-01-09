@@ -233,7 +233,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     setLoading(true);
-    const start = Date.now();
+   
     try {
       // Start all fetches in parallel
       const fetches = [
@@ -248,11 +248,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       await Promise.allSettled(fetches);
 
       const end = Date.now();
-      console.log(`fetchAllData took ${end - start}ms`);
+     
 
       // We set loading to false here, but individual states may have cleared earlier
     } catch (error) {
-      console.error('Error in fetchAllData:', error);
+
     } finally {
       setLoading(false);
     }
@@ -261,7 +261,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   async function fetchStats() {
     setLoadingStats(true);
-    console.time('fetchStats');
+   
     try {
 
       const [
@@ -302,13 +302,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
     } finally {
       setLoadingStats(false);
-      console.timeEnd('fetchStats');
+    
     }
   };
 
   async function fetchSalesmen() {
     setLoadingSalesmen(true);
-    console.time('fetchSalesmen');
+  
     try {
       const { data: usersData, error: usersError } = await supabase
         .from('users')
@@ -375,13 +375,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }
     } finally {
       setLoadingSalesmen(false);
-      console.timeEnd('fetchSalesmen');
+    
     }
   };
 
   async function fetchOrders() {
     setLoadingOrders(true);
-    console.time('fetchOrders');
+   
     try {
 
       const { data, error } = await supabase
@@ -439,13 +439,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       setOrders(mappedOrders);
     } finally {
       setLoadingOrders(false);
-      console.timeEnd('fetchOrders');
+   
     }
   };
 
   async function fetchStores() {
     setLoadingStores(true);
-    console.time('fetchStores');
+  
     try {
       let allData: any[] = [];
       let from = 0;
@@ -463,7 +463,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
           .order('created_at', { ascending: false });
 
         if (error) {
-          console.error('Error fetching stores range:', from, error);
+          
           break;
         }
 
@@ -515,14 +515,13 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
     } finally {
       setLoadingStores(false);
-      console.timeEnd('fetchStores');
+ 
     }
   };
 
   async function fetchProducts() {
     setLoadingProducts(true);
-    console.time('fetchProducts');
-    console.log('Fetching products from Supabase...');
+    
     try {
       const { data, error } = await supabase
         .from('products')
@@ -530,12 +529,12 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('name');
 
       if (error) {
-        console.error('Error fetching products:', error);
+        
         throw error;
       }
 
       if (data) {
-        console.log(`Fetched ${data.length} products successfully.`);
+        
         const mappedProducts: AdminProduct[] = data.map((product) => ({
           id: product.id,
           name: product.name,
@@ -552,7 +551,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       }
     } finally {
       setLoadingProducts(false);
-      console.timeEnd('fetchProducts');
+      
     }
   };
 
@@ -961,8 +960,8 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   async function fetchDistributions() {
     setLoadingDistributions(true);
-    console.time('fetchDistributions');
-    console.log('Fetching distributions from Supabase...');
+   
+    
     try {
       const { data: distData, error: distError } = await supabase
         .from('distributions')
@@ -970,11 +969,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         .order('name');
 
       if (distError) {
-        console.error('Error fetching distributions:', distError);
+        
         throw distError;
       }
 
-      console.log(`Fetched ${distData.length} raw distributions. Loading stats...`);
+      
 
       // Fetch counts for each distribution
       const distributionsWithStats = await Promise.all(distData.map(async (dist) => {
@@ -1008,11 +1007,11 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         };
       }));
 
-      console.log('Distributions with stats loaded successfully.');
+
       setDistributions(distributionsWithStats);
     } finally {
       setLoadingDistributions(false);
-      console.timeEnd('fetchDistributions');
+      
     }
   }
 

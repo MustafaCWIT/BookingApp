@@ -155,14 +155,12 @@ export default function SalesmenScreen() {
   };
 
   const handleImportCSV = async () => {
-    console.log('--- Salesman CSV Import Started ---');
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['text/comma-separated-values', 'text/csv'],
       });
 
       if (result.canceled) {
-        console.log('Import canceled by user');
         return;
       }
 
@@ -209,7 +207,6 @@ export default function SalesmenScreen() {
             );
 
             if (!distribution) {
-              console.warn(`Could not find distribution for salesman ${sName}`);
               continue;
             }
 
@@ -268,8 +265,7 @@ export default function SalesmenScreen() {
             }).filter(ud => ud.distribution_id);
 
             if (userDists.length > 0) {
-              const { error: udError } = await supabase.from('user_distributions').insert(userDists);
-              if (udError) console.error('Error inserting user distributions:', udError);
+              await supabase.from('user_distributions').insert(userDists);
             }
 
             Alert.alert('Success', `Imported ${insertedUsers.length} salesmen successfully!`);

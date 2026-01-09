@@ -115,57 +115,53 @@ export default function ProductsScreen() {
   }, []);
 
   const handleImportCSV = async () => {
-    console.log('Product CSV Import started');
+  
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['text/comma-separated-values', 'text/csv'],
       });
 
-      console.log('Picker result:', JSON.stringify(result));
+    
 
       if (result.canceled) {
-        console.log('Import canceled');
+        
         return;
       }
 
       setIsImporting(true);
       const fileUri = result.assets[0].uri;
-      console.log('File URI:', fileUri);
+        
 
       let csvString = '';
       if (Platform.OS === 'web' && result.assets[0].file) {
-        console.log('Web environment detected, reading file object');
+        
         csvString = await result.assets[0].file.text();
       } else {
-        console.log('Native environment detected, using FileSystem');
+          
         csvString = await FileSystem.readAsStringAsync(fileUri);
       }
 
-      console.log('CSV String length:', csvString.length);
-      console.log('CSV Preview:', csvString.substring(0, 100));
+       
 
       Papa.parse(csvString, {
         header: true,
         skipEmptyLines: true,
         complete: async (results) => {
-          console.log('PapaParse complete. Row count:', results.data.length);
+         
           const rawData = results.data as any[];
 
           if (rawData.length === 0) {
-            console.error('CSV Data is empty');
             Alert.alert('Error', 'CSV file is empty');
             setIsImporting(false);
             return;
           }
 
           // 1. Fetch current distributions for mapping numeric dist_id to UUID
-          console.log('Fetching distribution mapping table...');
           const { data: distributionsMap, error: distMapError } = await supabase
             .from('distributions')
             .select('id, dist_id');
 
           if (distMapError) {
-            console.error('Error fetching distributions for mapping:', distMapError);
             Alert.alert('Import Error', 'Could not fetch distribution mapping. Please try again.');
             setIsImporting(false);
             return;
@@ -176,7 +172,6 @@ export default function ProductsScreen() {
           distributionsMap?.forEach((d: any) => {
             if (d.dist_id !== null) distLookup[d.dist_id] = d.id;
           });
-          console.log('Mapping table ready:', JSON.stringify(distLookup));
 
           // 2. Map CSV headers to database columns
           const productsToInsert = rawData.map(row => {
@@ -209,26 +204,19 @@ export default function ProductsScreen() {
             };
           }).filter(p => p.name && p.product_code && p.distribution_id);
 
-          console.log('Mapped products count:', productsToInsert.length);
-          console.log('Sample mapped product:', JSON.stringify(productsToInsert[0]));
-
           if (productsToInsert.length === 0) {
-            console.error('No valid products found after mapping');
             Alert.alert('Error', 'No valid products found in CSV. Ensure headers match (name, product_code, price, etc.)');
             setIsImporting(false);
             return;
           }
 
-          console.log('Inserting all products into Supabase (No Constraints)...');
           const { error } = await supabase
             .from('products')
             .insert(productsToInsert);
 
           if (error) {
-            console.error('Supabase Error:', JSON.stringify(error));
             Alert.alert('Import Failed', error.message);
           } else {
-            console.log('Import successful!');
             Alert.alert('Success', `Imported ${productsToInsert.length} products successfully!`);
             fetchProducts();
             refreshData();
@@ -236,13 +224,11 @@ export default function ProductsScreen() {
           setIsImporting(false);
         },
         error: (parseError: any) => {
-          console.error('PapaParse Error:', parseError);
           Alert.alert('Error', 'Failed to parse CSV: ' + parseError.message);
           setIsImporting(false);
         }
       });
     } catch (error: any) {
-      console.error('Import process error:', error);
       Alert.alert('Error', 'An unexpected error occurred during import');
       setIsImporting(false);
     }

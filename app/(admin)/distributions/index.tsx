@@ -70,44 +70,32 @@ export default function DistributionsScreen() {
     };
 
     const handleImportCSV = async () => {
-        console.log('CSV Import started');
         try {
             const result = await DocumentPicker.getDocumentAsync({
                 type: ['text/comma-separated-values', 'text/csv'],
             });
 
-            console.log('Picker result:', JSON.stringify(result));
-
             if (result.canceled) {
-                console.log('Import canceled');
                 return;
             }
 
             setIsImporting(true);
             const fileUri = result.assets[0].uri;
-            console.log('File URI:', fileUri);
 
             let csvString = '';
             if (Platform.OS === 'web' && result.assets[0].file) {
-                console.log('Web environment detected, reading file object');
                 csvString = await result.assets[0].file.text();
             } else {
-                console.log('Native environment detected, using FileSystem');
                 csvString = await FileSystem.readAsStringAsync(fileUri);
             }
-
-            console.log('CSV String length:', csvString.length);
-            console.log('CSV Preview:', csvString.substring(0, 100));
 
             Papa.parse(csvString, {
                 header: true,
                 skipEmptyLines: true,
                 complete: async (results) => {
-                    console.log('PapaParse complete. Row count:', results.data.length);
                     const rawData = results.data as any[];
 
                     if (rawData.length === 0) {
-                        console.error('CSV Data is empty');
                         Alert.alert('Error', 'CSV file is empty');
                         setIsImporting(false);
                         return;
@@ -124,39 +112,30 @@ export default function DistributionsScreen() {
                         is_active: true
                     })).filter(d => d.name && d.code);
 
-                    console.log('Mapped distributions count:', distsToInsert.length);
-                    console.log('Sample mapped distribution:', JSON.stringify(distsToInsert[0]));
-
                     if (distsToInsert.length === 0) {
-                        console.error('No valid distributions found after mapping');
                         Alert.alert('Error', 'No valid distributions found in CSV. Ensure headers match (name, code, description, etc.)');
                         setIsImporting(false);
                         return;
                     }
 
-                    console.log('Inserting into Supabase...');
                     const { error } = await supabase
                         .from('distributions')
                         .insert(distsToInsert);
 
                     if (error) {
-                        console.error('Supabase Error:', JSON.stringify(error));
                         Alert.alert('Import Failed', error.message);
                     } else {
-                        console.log('Import successful!');
                         Alert.alert('Success', `Imported ${distsToInsert.length} distributions successfully!`);
                         refreshData();
                     }
                     setIsImporting(false);
                 },
                 error: (parseError: any) => {
-                    console.error('PapaParse Error:', parseError);
                     Alert.alert('Error', 'Failed to parse CSV: ' + parseError.message);
                     setIsImporting(false);
                 }
             });
         } catch (error: any) {
-            console.error('Import process error:', error);
             Alert.alert('Error', 'An unexpected error occurred during import');
             setIsImporting(false);
         }

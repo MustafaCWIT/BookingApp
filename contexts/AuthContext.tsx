@@ -58,7 +58,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           await fetchUserProfile(session.user.id);
         }
       } catch (error) {
-        console.error('Error initializing auth:', error);
+      
       } finally {
         setIsLoading(false);
       }

@@ -80,7 +80,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       const pendingOrders = await getFromStorage(KEYS.PENDING_ORDERS);
       if (!pendingOrders || !Array.isArray(pendingOrders) || pendingOrders.length === 0) return;
 
-      console.log(`Syncing ${pendingOrders.length} offline orders...`);
+    
 
       let syncedCount = 0;
       const remainingOrders: Order[] = [];
@@ -129,7 +129,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           }
           syncedCount++;
         } catch (error) {
-          console.error("Failed to sync order:", error);
+         
           remainingOrders.push(orderData); // Keep it to try again later
         }
       }
@@ -146,7 +146,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       }
 
     } catch (error) {
-      console.error("Sync process error:", error);
+      
     }
   };
 
@@ -473,7 +473,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           .in('id', onlineOrderIds);
 
         if (error) {
-          console.error('Error updating orders in Supabase:', error);
+         
         }
       }
 
@@ -501,7 +501,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       await saveToStorage(KEYS.ORDERS, updatedCached);
 
     } catch (error) {
-      console.error('Error marking orders as exported:', error);
+     
       throw error;
     } finally {
       setLoading(false);

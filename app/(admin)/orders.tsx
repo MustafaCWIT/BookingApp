@@ -18,11 +18,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, AdminOrder, OrderStatus } from '../../contexts/AdminContext';
 import { LoadingOverlay } from '../../components/LoadingOverlay';
 
-const statusConfig = {
+const statusConfig: Record<string, { color: string; bg: string; icon: string; label: string }> = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
   pending: { color: '#2196f3', bg: '#e3f2fd', icon: 'time', label: 'Pending' },
   approved: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-circle', label: 'Approved' },
   rejected: { color: '#f44336', bg: '#ffebee', icon: 'close-circle', label: 'Rejected' },
+  exported: { color: '#9c27b0', bg: '#f3e5f5', icon: 'file-tray-full', label: 'Exported' },
 };
 
 export default function OrdersScreen() {
@@ -128,10 +129,11 @@ export default function OrdersScreen() {
     { key: 'pending', label: 'Pending', count: orders.filter(o => o.status === 'pending').length },
     { key: 'approved', label: 'Approved', count: orders.filter(o => o.status === 'approved').length },
     { key: 'rejected', label: 'Rejected', count: orders.filter(o => o.status === 'rejected').length },
+    { key: 'exported', label: 'Exported', count: orders.filter(o => o.status === 'exported').length },
   ];
 
   const renderOrderCard = ({ item }: { item: AdminOrder }) => {
-    const config = statusConfig[item.status];
+    const config = statusConfig[item.status] || { color: '#666', bg: '#f5f5f5', icon: 'help-circle', label: item.status || 'Unknown' };
 
     return (
       <TouchableOpacity
@@ -149,7 +151,7 @@ export default function OrdersScreen() {
             </View>
             <View style={styles.storeDetails}>
               <View style={styles.storeNameRow}>
-                <Text style={styles.storeName}>{item.storeName}</Text>
+                <Text style={styles.storeName} numberOfLines={1}>{item.storeName}</Text>
                 <Text style={styles.orderNoBadge}>#{item.orderNumber}</Text>
               </View>
               <Text style={styles.salesmanName}>by {item.salesmanName}</Text>
@@ -400,9 +402,9 @@ export default function OrdersScreen() {
                     </View>
                     <View style={styles.modalRow}>
                       <Text style={styles.modalLabel}>Status:</Text>
-                      <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
-                        <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
-                          {statusConfig[selectedOrder.status].label}
+                      <View style={[styles.statusBadge, { backgroundColor: (statusConfig[selectedOrder.status] || { bg: '#f5f5f5' }).bg }]}>
+                        <Text style={[styles.statusText, { color: (statusConfig[selectedOrder.status] || { color: '#666' }).color }]}>
+                          {(statusConfig[selectedOrder.status] || { label: selectedOrder.status || 'Unknown' }).label}
                         </Text>
                       </View>
                     </View>
@@ -964,6 +966,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    marginRight: 8,
   },
   storeIconContainer: {
     width: 42,
@@ -981,6 +984,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: '#1a1a2e',
+    flexShrink: 1,
   },
   salesmanName: {
     fontSize: 12,
@@ -994,6 +998,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 20,
     gap: 4,
+    flexShrink: 0,
   },
   statusText: {
     fontSize: 11,
@@ -1289,8 +1294,8 @@ const styles = StyleSheet.create({
   storeNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
+    flexWrap: 'nowrap',
   },
   orderNoBadge: {
     fontSize: 11,
@@ -1300,5 +1305,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
+    flexShrink: 0,
   },
 });

@@ -408,7 +408,7 @@ export default function HomeScreen() {
 
 
   const renderOrderCard = ({ item }: { item: Order & { itemsCount: number; numericId: number } }) => {
-    const config = statusConfig[item.status];
+    const config = statusConfig[item.status] || { color: '#666', bg: '#f5f5f5', icon: 'help-circle', label: item.status || 'Unknown' };
     // Find store to get image
     const store = stores.find(s => s.name === item.storeName && s.address === item.storeAddress);
     // Find distribution name
@@ -716,9 +716,9 @@ export default function HomeScreen() {
                       </View>
                       <View style={styles.modalRow}>
                         <Text style={styles.modalLabel}>Status:</Text>
-                        <View style={[styles.statusBadge, { backgroundColor: statusConfig[selectedOrder.status].bg }]}>
-                          <Text style={[styles.statusText, { color: statusConfig[selectedOrder.status].color }]}>
-                            {statusConfig[selectedOrder.status].label}
+                        <View style={[styles.statusBadge, { backgroundColor: (statusConfig[selectedOrder.status] || { bg: '#f5f5f5' }).bg }]}>
+                          <Text style={[styles.statusText, { color: (statusConfig[selectedOrder.status] || { color: '#666' }).color }]}>
+                            {(statusConfig[selectedOrder.status] || { label: selectedOrder.status || 'Unknown' }).label}
                           </Text>
                         </View>
                       </View>

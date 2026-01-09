@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { supabase } from '../lib/supabase';
 import { Session } from '@supabase/supabase-js';
 import { hashPin, verifyPin } from '../utils/pinUtils';
+import { getFromStorage, saveToStorage, removeFromStorage, KEYS } from '../services/OfflineStorage';
 
 type UserRole = 'salesman' | 'admin';
 
@@ -12,6 +13,7 @@ interface AuthContextType {
   email: string | null;
   phone: string | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   role: UserRole | null;
   isAdmin: boolean;
   session: Session | null;
@@ -30,16 +32,39 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [phone, setPhone] = useState<string | null>(null);
   const [role, setRole] = useState<UserRole | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Check for existing session on mount
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session?.user) {
-        // Fetch user profile from users table
-        fetchUserProfile(session.user.id);
+    const initializeAuth = async () => {
+      try {
+        // First check for saved user session in local storage
+        const savedSession = await getFromStorage(KEYS.USER_SESSION);
+        if (savedSession) {
+          setUserId(savedSession.userId);
+          setSalesmanId(savedSession.salesmanId);
+          setSalesmanName(savedSession.salesmanName);
+          setEmail(savedSession.email);
+          setPhone(savedSession.phone);
+          // Properly restore role - ensure admin role is preserved
+          const storedRole = savedSession.role as UserRole;
+          setRole(storedRole === 'admin' ? 'admin' : (storedRole || 'salesman'));
+        }
+
+        // Also check Supabase session
+        const { data: { session } } = await supabase.auth.getSession();
+        setSession(session);
+        if (session?.user) {
+          await fetchUserProfile(session.user.id);
+        }
+      } catch (error) {
+        console.error('Error initializing auth:', error);
+      } finally {
+        setIsLoading(false);
       }
-    });
+    };
+
+    initializeAuth();
 
     const {
       data: { subscription },
@@ -114,12 +139,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
 
       // Set user data
+      const userRole: UserRole = userData.role === 'admin' ? 'admin' : 'salesman';
       setUserId(userData.id);
       setSalesmanId(userData.salesman_id);
       setSalesmanName(userData.salesman_name);
       setEmail(userData.email);
       setPhone(userData.phone);
-      setRole(userData.role || 'salesman');
+      setRole(userRole);
+
+      // Save session to local storage for persistence
+      await saveToStorage(KEYS.USER_SESSION, {
+        userId: userData.id,
+        salesmanId: userData.salesman_id,
+        salesmanName: userData.salesman_name,
+        email: userData.email,
+        phone: userData.phone,
+        role: userRole,
+      });
 
       return; // Success
     } catch (error: any) {
@@ -180,6 +216,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     resetState();
 
+    // Clear saved session from local storage
+    await removeFromStorage(KEYS.USER_SESSION);
+
     // Sign out from Supabase if authenticated
     if (session) {
       await supabase.auth.signOut();
@@ -195,6 +234,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         email,
         phone,
         isAuthenticated: !!salesmanId,
+        isLoading,
         role,
         isAdmin: role === 'admin',
         session,

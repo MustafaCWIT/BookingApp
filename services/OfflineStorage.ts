@@ -7,6 +7,7 @@ export const KEYS = {
     PENDING_ORDERS: 'pending_offline_orders',
     DISTRIBUTIONS: 'offline_distributions',
     LAST_SYNC: 'last_sync_timestamp',
+    USER_SESSION: 'user_session',
 };
 
 export const saveToStorage = async (key: string, data: any) => {

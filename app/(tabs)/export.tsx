@@ -96,8 +96,8 @@ const ExportScreen = () => {
       const distId = dist?.distId || 'NULL';
       // Use user-selected orderDate from distribution modal
       const orderDate = order.orderDate || new Date().toISOString().split('T')[0];
-      // Format createdAt for created_at column
-      const createdAt = order.createdAt ? order.createdAt.replace('T', ' ').replace(/Z$/, '').split('.')[0] : orderDate;
+      // Get createdAt from order (actual creation timestamp from database)
+      const createdAt = order.createdAt ? order.createdAt.replace('T', ' ').replace(/Z$/, '').split('.')[0] : new Date().toISOString().replace('T', ' ').split('.')[0];
       const orderStatus = 'pending';
 
       sqlStatements.push(
@@ -277,7 +277,7 @@ const ExportScreen = () => {
   );
 
   const renderOrderCard = ({ item }: { item: Order }) => {
-    const config = statusConfig[item.status];
+    const config = statusConfig[item.status] || { color: '#666', bg: '#f5f5f5', label: item.status || 'Unknown' };
     const isExpanded = expandedOrder === item.id;
 
     return (

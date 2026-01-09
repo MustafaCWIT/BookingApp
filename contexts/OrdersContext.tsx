@@ -260,12 +260,10 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     try {
       setLoading(true);
 
-      // Create timestamp using selectedDate but current time
+      // Use current date/time for created_at
       const now = new Date();
-      const orderTimestamp = new Date(selectedDate);
-      orderTimestamp.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
-      const createdAtIso = orderTimestamp.toISOString();
-      // Store the user-selected date in YYYY-MM-DD format
+      const createdAtIso = now.toISOString();
+      // Store the user-selected date in YYYY-MM-DD format for order_date
       const orderDateStr = selectedDate.toISOString().split('T')[0];
 
       if (!isConnected) {
@@ -284,8 +282,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           items: orderData.items,
           createdAt: createdAtIso,
           orderDate: orderDateStr,
-          date: orderTimestamp.toLocaleDateString('en-GB'),
-          time: orderTimestamp.toLocaleTimeString(),
+          date: now.toLocaleDateString('en-GB'),
+          time: now.toLocaleTimeString(),
           isOffline: true
         };
 
@@ -313,7 +311,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             location_verified: orderData.locationVerified,
             distribution_id: selectedDistribution?.id || null, // Store the distribution ID
             order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, // Generate a unique order number
-            created_at: createdAtIso, // Use the backdated/future-dated timestamp
+            created_at: createdAtIso, // Current date/time when order is created
             order_date: orderDateStr, // User-selected date from distribution modal
           },
         ])

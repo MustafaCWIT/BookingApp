@@ -1085,7 +1085,7 @@ export default function StoresScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={loadingStores} />
+      <LoadingOverlay visible={!loading && loadingStores} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

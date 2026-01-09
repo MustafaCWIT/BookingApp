@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "VBIT",
-    "slug": "VBIT",
+    "name": "VBOOK",
+    "slug": "VBOOK",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "vbit",
+      "scheme": "vbook",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -24,7 +24,7 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
-      "package": "com.mustafacwit.VBIT"
+      "package": "com.mustafacwit.VBOOK"
     },
     "web": {
       "output": "static",

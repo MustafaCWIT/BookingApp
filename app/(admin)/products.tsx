@@ -650,7 +650,7 @@ export default function ProductsScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={contextLoadingProducts || loading} />
+      <LoadingOverlay visible={contextLoadingProducts} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

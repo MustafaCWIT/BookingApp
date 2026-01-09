@@ -129,11 +129,12 @@ export default function OrdersScreen() {
     { key: 'pending', label: 'Pending', count: orders.filter(o => o.status === 'pending').length },
     { key: 'approved', label: 'Approved', count: orders.filter(o => o.status === 'approved').length },
     { key: 'rejected', label: 'Rejected', count: orders.filter(o => o.status === 'rejected').length },
+    // @ts-expect-error: TypeScript may not recognize 'exported' as a valid value of OrderStatus, but it exists in our data
     { key: 'exported', label: 'Exported', count: orders.filter(o => o.status === 'exported').length },
   ];
 
   const renderOrderCard = ({ item }: { item: AdminOrder }) => {
-    const config = statusConfig[item.status] || { color: '#666', bg: '#f5f5f5', icon: 'help-circle', label: item.status || 'Unknown' };
+    const config = statusConfig[item.status as keyof typeof statusConfig] || { color: '#666', bg: '#f5f5f5', icon: 'help-circle', label: item.status || 'Unknown' };
 
     return (
       <TouchableOpacity
@@ -221,7 +222,7 @@ export default function OrdersScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={loadingOrders} />
+      <LoadingOverlay visible={!loading && loadingOrders} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

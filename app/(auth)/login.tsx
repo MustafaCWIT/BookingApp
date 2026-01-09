@@ -82,7 +82,7 @@ const LoginScreen = () => {
           <View style={styles.iconCircle}>
             <Ionicons name="cart" size={48} color="#1a73e8" />
           </View>
-          <Text style={styles.appTitle}>VBWIT</Text>
+          <Text style={styles.appTitle}>VBOOK</Text>
           {/* <Text style={styles.appSubtitle}>Streamline Your Daily Orders</Text> */}
         </View>
       </LinearGradient>

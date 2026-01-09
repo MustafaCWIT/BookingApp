@@ -233,27 +233,22 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     setLoading(true);
-   
+
     try {
-      // Start all fetches in parallel
-      const fetches = [
-        fetchStats(),
+      // Fetch critical dashboard data first (stats + orders)
+      await Promise.allSettled([fetchStats(), fetchOrders()]);
+
+      // Set loading false early so dashboard can render
+      setLoading(false);
+
+      // Fetch remaining data in background
+      Promise.allSettled([
         fetchSalesmen(),
-        fetchOrders(),
         fetchStores(),
         fetchProducts(),
         fetchDistributions(),
-      ];
-
-      await Promise.allSettled(fetches);
-
-      const end = Date.now();
-     
-
-      // We set loading to false here, but individual states may have cleared earlier
+      ]);
     } catch (error) {
-
-    } finally {
       setLoading(false);
     }
   };

@@ -22,7 +22,7 @@ export default function AdminDashboard() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { salesmanName, salesmanId } = useAuth();
-  const { stats, orders, loading, loadingStats, loadingOrders, refreshData, approveOrder, rejectOrder } = useAdmin();
+  const { stats, orders, loading, refreshData, approveOrder, rejectOrder } = useAdmin();
 
 
 
@@ -147,10 +147,13 @@ export default function AdminDashboard() {
     </View>
   );
 
+  // Show overlay only on initial load (when we have no data yet)
+  const isInitialLoad = loading && stats.totalOrders === 0 && orders.length === 0;
+
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={!loading && (loadingStats || loadingOrders)} />
+      <LoadingOverlay visible={isInitialLoad} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
@@ -179,7 +182,7 @@ export default function AdminDashboard() {
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={refreshData} colors={['#d32f2f']} />
+          <RefreshControl refreshing={loading && !isInitialLoad} onRefresh={refreshData} colors={['#d32f2f']} />
         }
       >
         {/* Stats Grid */}

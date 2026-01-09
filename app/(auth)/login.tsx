@@ -56,8 +56,8 @@ const LoginScreen = () => {
         // Call login with PIN for verification
         await login(salesmanId.trim(), '', pin);
 
-        // Navigate to home screen on success
-        router.replace("/(tabs)/home");
+        // Navigate to index which will route based on role
+        router.replace("/");
       } catch (error: any) {
         Alert.alert(
           'Login Failed',

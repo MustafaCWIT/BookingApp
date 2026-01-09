@@ -1,11 +1,11 @@
 {
   "expo": {
     "name": "VBOOK",
-    "slug": "VBIT",
+    "slug": "vbook",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-      "scheme": "vbook",
+    "scheme": "vbook",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
@@ -22,7 +22,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ],
       "package": "com.mustafacwit.VBOOK"
     },
@@ -67,8 +68,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "5068a3ea-f6e7-4f07-8b6a-912bbe2f55b1"
+        "projectId": "aaac515f-9c90-4d16-9670-71cd64efe04a"
       }
-    }
+    },
+    "owner": "mustafacwit"
   }
 }

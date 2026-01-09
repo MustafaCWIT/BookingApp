@@ -42,6 +42,7 @@ const statusConfig: Record<string, { color: string; bg: string; icon: string; la
   pending: { color: '#2196f3', bg: '#e3f2fd', icon: 'time', label: 'Pending' },
   approved: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-circle', label: 'Approved' },
   rejected: { color: '#f44336', bg: '#ffebee', icon: 'close-circle', label: 'Rejected' },
+  exported: { color: '#9c27b0', bg: '#f3e5f5', icon: 'file-tray-full', label: 'Exported' },
 };
 
 export default function HomeScreen() {
@@ -524,6 +525,7 @@ export default function HomeScreen() {
     { key: 'pending', label: 'Pending', count: stats.pending },
     { key: 'approved', label: 'Approved', count: stats.approved },
     { key: 'rejected', label: 'Rejected', count: stats.rejected },
+    { key: 'exported', label: 'Exported', count: (stats as any).exported || 0 },
   ];
 
   return (
@@ -884,12 +886,6 @@ export default function HomeScreen() {
       <DistributionSelector
         visible={distributionModalVisible}
         onClose={() => setDistributionModalVisible(false)}
-        distributions={distributions}
-        selectedDistributionId={selectedDistribution?.id}
-        onSelect={(dist) => {
-          selectDistribution(dist);
-          setDistributionModalVisible(false);
-        }}
       />
     </KeyboardAvoidingView>
   );

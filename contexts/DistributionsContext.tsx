@@ -9,6 +9,8 @@ interface DistributionsContextType {
     loading: boolean;
     selectDistribution: (distribution: Distribution) => void;
     refreshDistributions: () => Promise<void>;
+    selectedDate: Date;
+    setSelectedDate: (date: Date) => void;
 }
 
 const DistributionsContext = createContext<DistributionsContextType | undefined>(undefined);
@@ -18,6 +20,7 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
     const [userDistributions, setUserDistributions] = useState<UserDistribution[]>([]);
     const [selectedDistribution, setSelectedDistribution] = useState<Distribution | null>(null);
     const [loading, setLoading] = useState(true);
+    const [selectedDate, setSelectedDate] = useState<Date>(new Date());
     const { userId, isAdmin } = useAuth();
 
     // Fetch all distributions and user's default from Supabase
@@ -141,6 +144,8 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                 loading,
                 selectDistribution,
                 refreshDistributions,
+                selectedDate,
+                setSelectedDate,
             }}
         >
             {children}

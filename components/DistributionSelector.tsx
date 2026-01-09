@@ -1,5 +1,6 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, Pressable } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, Pressable, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDistributions } from '../contexts/DistributionsContext';
@@ -27,10 +28,13 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
     const {
         distributions: contextDistributions,
         selectedDistribution: contextSelectedDist,
-        selectDistribution: contextSelectDist
+        selectDistribution: contextSelectDist,
+        selectedDate,
+        setSelectedDate
     } = useDistributions();
 
     const insets = useSafeAreaInsets();
+    const [showDatePicker, setShowDatePicker] = useState(false);
 
     const isPropDriven = propsDistributions !== undefined || onSelect !== undefined;
 
@@ -43,6 +47,13 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
         } else {
             contextSelectDist(distribution);
             onClose();
+        }
+    };
+
+    const onDateChange = (event: any, selected?: Date) => {
+        setShowDatePicker(false);
+        if (selected) {
+            setSelectedDate(selected);
         }
     };
 
@@ -67,6 +78,35 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
                                 <Ionicons name="close" size={24} color="#666" />
                             </TouchableOpacity>
                         </View>
+
+                        {/* Date Selector */}
+                        {!isPropDriven && (
+                            <View style={styles.dateSelectorContainer}>
+                                <Text style={styles.dateLabel}>Order Date:</Text>
+                                <TouchableOpacity
+                                    style={styles.dateButton}
+                                    onPress={() => setShowDatePicker(true)}
+                                >
+                                    <Ionicons name="calendar" size={20} color="#1a73e8" />
+                                    <Text style={styles.dateButtonText}>
+                                        {selectedDate.toLocaleDateString('en-GB', {
+                                            day: 'numeric',
+                                            month: 'long',
+                                            year: 'numeric'
+                                        })}
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+
+                        {showDatePicker && (
+                            <DateTimePicker
+                                value={selectedDate}
+                                mode="date"
+                                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                                onChange={onDateChange}
+                            />
+                        )}
 
                         <FlatList
                             data={finalDistributions}
@@ -275,5 +315,33 @@ const styles = StyleSheet.create({
     },
     dropdownIcon: {
         marginLeft: 8,
+    },
+    dateSelectorContainer: {
+        paddingHorizontal: 20,
+        paddingBottom: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f0f0f0',
+        marginBottom: 10,
+    },
+    dateLabel: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#666',
+        marginBottom: 8,
+    },
+    dateButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#f8f9fc',
+        padding: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#e8ecf4',
+    },
+    dateButtonText: {
+        fontSize: 15,
+        color: '#1a1a2e',
+        fontWeight: '600',
+        marginLeft: 10,
     },
 });

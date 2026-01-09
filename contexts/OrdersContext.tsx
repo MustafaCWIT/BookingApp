@@ -5,7 +5,7 @@ import { useDistributions } from './DistributionsContext';
 import { getFromStorage, saveToStorage, removeFromStorage, KEYS } from '../services/OfflineStorage';
 import { useNetwork } from './NetworkContext';
 
-export type OrderStatus = 'draft' | 'pending' | 'approved' | 'rejected';
+export type OrderStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'exported';
 
 export interface OrderItem {
   id?: string;
@@ -35,6 +35,7 @@ export interface Order {
   obId?: number | null;
   smId?: number | null;
   createdAt: string;
+  orderDate: string; // User-selected date from distribution modal (YYYY-MM-DD format)
   isOffline?: boolean;
 }
 
@@ -62,7 +63,7 @@ const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
 
 export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   const { userId } = useAuth();
-  const { selectedDistribution } = useDistributions();
+  const { selectedDistribution, selectedDate } = useDistributions();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
   const { isConnected } = useNetwork();
@@ -100,7 +101,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
                 location_verified: orderData.locationVerified,
                 distribution_id: orderData.distributionId,
                 order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-                created_at: orderData.createdAt
+                created_at: orderData.createdAt,
+                order_date: orderData.orderDate
               },
             ])
             .select()
@@ -219,10 +221,11 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             hour12: true,
           }),
           createdAt: order.created_at,
+          orderDate: order.order_date || order.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
           items: order.order_items.map((item: any) => ({
             id: item.id,
-            productId: item.product_id,
-            intProductId: item.products?.product_id, // Map integer product_id
+            productId: item.products?.product_id, // Map integer product_id directly to productId
+            intProductId: item.products?.product_id, // Keep for backward compatibility if needed, or remove if not used elsewhere
             productName: item.product_name || item.products?.name,
             productCode: item.product_code || item.products?.product_code,
             price: item.price,
@@ -257,6 +260,14 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     try {
       setLoading(true);
 
+      // Create timestamp using selectedDate but current time
+      const now = new Date();
+      const orderTimestamp = new Date(selectedDate);
+      orderTimestamp.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds());
+      const createdAtIso = orderTimestamp.toISOString();
+      // Store the user-selected date in YYYY-MM-DD format
+      const orderDateStr = selectedDate.toISOString().split('T')[0];
+
       if (!isConnected) {
         // Handle Offline Order Creation
         const offlineId = `OFFLINE_${Date.now()}`;
@@ -271,9 +282,10 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           locationVerified: orderData.locationVerified,
           distributionId: selectedDistribution?.id,
           items: orderData.items,
-          createdAt: new Date().toISOString(),
-          date: new Date().toLocaleDateString('en-GB'),
-          time: new Date().toLocaleTimeString(),
+          createdAt: createdAtIso,
+          orderDate: orderDateStr,
+          date: orderTimestamp.toLocaleDateString('en-GB'),
+          time: orderTimestamp.toLocaleTimeString(),
           isOffline: true
         };
 
@@ -301,6 +313,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             location_verified: orderData.locationVerified,
             distribution_id: selectedDistribution?.id || null, // Store the distribution ID
             order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, // Generate a unique order number
+            created_at: createdAtIso, // Use the backdated/future-dated timestamp
+            order_date: orderDateStr, // User-selected date from distribution modal
           },
         ])
         .select()
@@ -430,12 +444,17 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       pending: filteredOrders.filter((o) => o.status === 'pending').length,
       approved: filteredOrders.filter((o) => o.status === 'approved').length,
       rejected: filteredOrders.filter((o) => o.status === 'rejected').length,
+      exported: filteredOrders.filter((o) => o.status === 'exported').length,
       total: filteredOrders.reduce((sum, o) => sum + o.totalAmount, 0),
     };
   };
 
   const getUnexportedOrders = (): Order[] => {
-    return orders.filter((order) => !order.exported);
+    let filtered = orders.filter((order) => !order.exported);
+    if (selectedDistribution) {
+      filtered = filtered.filter(order => order.distributionId === selectedDistribution.id);
+    }
+    return filtered;
   };
 
   const markOrdersAsExported = async (orderIds: string[]) => {
@@ -444,22 +463,47 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     try {
       setLoading(true);
 
-      const { error } = await supabase
-        .from('orders')
-        .update({ exported: true })
-        .in('id', orderIds);
+      // Separate offline orders from online orders
+      const offlineOrderIds = orderIds.filter(id => id.startsWith('OFFLINE_'));
+      const onlineOrderIds = orderIds.filter(id => !id.startsWith('OFFLINE_'));
 
-      if (error) {
-        throw error;
+      // Update online orders in Supabase
+      if (onlineOrderIds.length > 0) {
+        const { error } = await supabase
+          .from('orders')
+          .update({ exported: true, status: 'exported' })
+          .in('id', onlineOrderIds);
+
+        if (error) {
+          console.error('Error updating orders in Supabase:', error);
+        }
       }
 
-      // Update local state
+      // Update offline orders in storage
+      if (offlineOrderIds.length > 0) {
+        const pendingOrders = await getFromStorage(KEYS.PENDING_ORDERS) || [];
+        const updatedPending = pendingOrders.map((order: Order) =>
+          offlineOrderIds.includes(order.id) ? { ...order, exported: true, status: 'exported' as OrderStatus } : order
+        );
+        await saveToStorage(KEYS.PENDING_ORDERS, updatedPending);
+      }
+
+      // Update local state for all orders
       setOrders((prev) =>
         prev.map((order) =>
-          orderIds.includes(order.id) ? { ...order, exported: true } : order
+          orderIds.includes(order.id) ? { ...order, exported: true, status: 'exported' as OrderStatus } : order
         )
       );
+
+      // Also update the cached orders in storage
+      const cachedOrders = await getFromStorage(KEYS.ORDERS) || [];
+      const updatedCached = cachedOrders.map((order: Order) =>
+        orderIds.includes(order.id) ? { ...order, exported: true, status: 'exported' as OrderStatus } : order
+      );
+      await saveToStorage(KEYS.ORDERS, updatedCached);
+
     } catch (error) {
+      console.error('Error marking orders as exported:', error);
       throw error;
     } finally {
       setLoading(false);

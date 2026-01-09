@@ -83,7 +83,7 @@ const ExportScreen = () => {
 
     // Generate INSERT statements for order_header
     sqlStatements.push('-- Table: order_header');
-    sqlStatements.push('-- Columns: order_id, customer_type_id, ob_id, sm_id, dist_id, order_date');
+    sqlStatements.push('-- Columns: order_id, customer_type_id, ob_id, sm_id, dist_id, order_date,created_at');
     sqlStatements.push('');
 
     unexportedOrders.forEach(order => {
@@ -94,16 +94,22 @@ const ExportScreen = () => {
       const obId = order.obId || 'NULL';
       const smId = order.smId || 'NULL';
       const distId = dist?.distId || 'NULL';
-      const orderDate = order.createdAt ? order.createdAt.replace('T', ' ').replace(/Z$/, '') : 'NULL';
+      // Use user-selected orderDate from distribution modal
+      const orderDate = order.orderDate || new Date().toISOString().split('T')[0];
+      // Format createdAt for created_at column
+      const createdAt = order.createdAt ? order.createdAt.replace('T', ' ').replace(/Z$/, '').split('.')[0] : orderDate;
+      const orderStatus = 'pending';
 
       sqlStatements.push(
-        `INSERT INTO order_header (order_id, customer_type_id, ob_id, sm_id, dist_id, order_date) VALUES (` +
+        `INSERT INTO order_header_hold (order_id, customer_type_id, ob_id, sm_id, dist_id, order_date, order_status, created_at) VALUES (` +
         `'${orderId}', ` +
         `${customerTypeId}, ` +
         `${obId}, ` +
         `${smId}, ` +
         `${distId}, ` +
-        `'${orderDate}'` +
+        `'${orderDate}', ` +
+        `'${orderStatus}', ` +
+        `'${createdAt}'` +
         `);`
       );
     });
@@ -119,13 +125,13 @@ const ExportScreen = () => {
 
       if (order.items && order.items.length > 0) {
         order.items.forEach(item => {
-          const productId = item.intProductId || 'NULL';
+          const productId = item.productId || 'NULL';
           const price = item.price;
           const quantity = item.quantity;
           const itemId = item.id;
 
           sqlStatements.push(
-            `INSERT INTO order_items (id, order_id, product_id, price, qty, dist_id) VALUES (` +
+            `INSERT INTO order_details_hold (id, order_id, product_id, price, qty, dist_id) VALUES (` +
             `'${itemId}', ` +
             `'${order.id}', ` +
             `${productId}, ` +
@@ -257,6 +263,7 @@ const ExportScreen = () => {
     pending: { color: '#2196f3', bg: '#e3f2fd', label: 'Pending' },
     approved: { color: '#4caf50', bg: '#e8f5e9', label: 'Approved' },
     rejected: { color: '#f44336', bg: '#ffebee', label: 'Rejected' },
+    exported: { color: '#9c27b0', bg: '#f3e5f5', label: 'Exported' },
   };
 
   const renderStatCard = (icon: string, label: string, value: string | number, color: string) => (

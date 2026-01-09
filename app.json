@@ -57,7 +57,8 @@
           "photosPermission": "The app accesses your photos to let you upload a store image.",
           "cameraPermission": "The app accesses your camera to take a photo of your store."
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

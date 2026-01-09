@@ -7,22 +7,26 @@ import { ProductsProvider } from "../contexts/ProductsContext";
 import { DistributionsProvider } from "../contexts/DistributionsContext";
 import { AdminProvider } from "../contexts/AdminContext";
 
+import { NetworkProvider } from "../contexts/NetworkContext";
+
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <AdminProvider>
-        <DistributionsProvider>
-          <StoresProvider>
-            <ProductsProvider>
-              <OrdersProvider>
-                <CartProvider>
-                  <Stack screenOptions={{ headerShown: false }} />
-                </CartProvider>
-              </OrdersProvider>
-            </ProductsProvider>
-          </StoresProvider>
-        </DistributionsProvider>
-      </AdminProvider>
-    </AuthProvider>
+    <NetworkProvider>
+      <AuthProvider>
+        <AdminProvider>
+          <DistributionsProvider>
+            <StoresProvider>
+              <ProductsProvider>
+                <OrdersProvider>
+                  <CartProvider>
+                    <Stack screenOptions={{ headerShown: false }} />
+                  </CartProvider>
+                </OrdersProvider>
+              </ProductsProvider>
+            </StoresProvider>
+          </DistributionsProvider>
+        </AdminProvider>
+      </AuthProvider>
+    </NetworkProvider>
   );
 }

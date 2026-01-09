@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { useDistributions } from './DistributionsContext';
+import { getFromStorage, saveToStorage, removeFromStorage, KEYS } from '../services/OfflineStorage';
+import { useNetwork } from './NetworkContext';
 
 export type OrderStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -33,6 +35,7 @@ export interface Order {
   obId?: number | null;
   smId?: number | null;
   createdAt: string;
+  isOffline?: boolean;
 }
 
 interface OrdersContextType {
@@ -62,6 +65,88 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
   const { selectedDistribution } = useDistributions();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
+  const { isConnected } = useNetwork();
+
+  // Sync pending orders when online
+  useEffect(() => {
+    if (isConnected && userId) {
+      syncPendingOrders();
+    }
+  }, [isConnected, userId]);
+
+  const syncPendingOrders = async () => {
+    try {
+      const pendingOrders = await getFromStorage(KEYS.PENDING_ORDERS);
+      if (!pendingOrders || !Array.isArray(pendingOrders) || pendingOrders.length === 0) return;
+
+      console.log(`Syncing ${pendingOrders.length} offline orders...`);
+
+      let syncedCount = 0;
+      const remainingOrders: Order[] = [];
+
+      for (const orderData of pendingOrders) {
+        try {
+          // Re-insert order logic
+          const { data: order, error: orderError } = await supabase
+            .from('orders')
+            .insert([
+              {
+                user_id: userId,
+                store_id: orderData.storeId,
+                store_name: orderData.storeName,
+                store_address: orderData.storeAddress,
+                total_amount: orderData.totalAmount,
+                status: orderData.status,
+                location_verified: orderData.locationVerified,
+                distribution_id: orderData.distributionId,
+                order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                created_at: orderData.createdAt
+              },
+            ])
+            .select()
+            .single();
+
+          if (orderError) throw orderError;
+
+          if (order && orderData.items.length > 0) {
+            const itemsToInsert = orderData.items.map((item: any) => ({
+              order_id: order.id,
+              product_id: item.productId,
+              product_code: item.productCode,
+              product_name: item.productName,
+              price: item.price,
+              quantity: item.quantity,
+              line_total: item.lineTotal,
+            }));
+
+            const { error: itemsError } = await supabase
+              .from('order_items')
+              .insert(itemsToInsert);
+
+            if (itemsError) throw itemsError;
+          }
+          syncedCount++;
+        } catch (error) {
+          console.error("Failed to sync order:", error);
+          remainingOrders.push(orderData); // Keep it to try again later
+        }
+      }
+
+      // Update storage with remaining orders (failed ones)
+      if (remainingOrders.length > 0) {
+        await saveToStorage(KEYS.PENDING_ORDERS, remainingOrders);
+      } else {
+        await removeFromStorage(KEYS.PENDING_ORDERS);
+      }
+
+      if (syncedCount > 0) {
+        await fetchOrders(); // Refresh to get real IDs
+      }
+
+    } catch (error) {
+      console.error("Sync process error:", error);
+    }
+  };
 
   // Fetch orders when userId changes
   useEffect(() => {
@@ -77,11 +162,25 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
 
     try {
       setLoading(true);
+
+      // Load cached orders first
+      const cachedOrders = await getFromStorage(KEYS.ORDERS) || [];
+      const pendingOrders = await getFromStorage(KEYS.PENDING_ORDERS) || [];
+
+      const combinedOffline = [...pendingOrders, ...cachedOrders];
+      if (combinedOffline.length > 0) {
+        setOrders(combinedOffline);
+      }
+
+      if (!isConnected) {
+        setLoading(false);
+        return;
+      }
+
       // Fetch orders and their items
       const { data, error } = await supabase
         .from('orders')
         .select(`
-          *,
           *,
           stores (
             customer_type_id,
@@ -135,7 +234,13 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           obId: order.stores?.ob_id,
           smId: order.stores?.sm_id,
         }));
-        setOrders(mappedOrders);
+
+        // Save fresh data to storage
+        await saveToStorage(KEYS.ORDERS, mappedOrders);
+
+        // Merge with pending if any
+        const currentPending = await getFromStorage(KEYS.PENDING_ORDERS) || [];
+        setOrders([...currentPending, ...mappedOrders]);
       }
     } catch (error) {
       // Silent catch
@@ -151,6 +256,36 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
 
     try {
       setLoading(true);
+
+      if (!isConnected) {
+        // Handle Offline Order Creation
+        const offlineId = `OFFLINE_${Date.now()}`;
+        const newOfflineOrder: Order = {
+          id: offlineId,
+          storeId: orderData.storeId,
+          storeName: orderData.storeName,
+          storeAddress: orderData.storeAddress,
+          totalAmount: orderData.totalAmount,
+          status: orderData.status,
+          exported: false,
+          locationVerified: orderData.locationVerified,
+          distributionId: selectedDistribution?.id,
+          items: orderData.items,
+          createdAt: new Date().toISOString(),
+          date: new Date().toLocaleDateString('en-GB'),
+          time: new Date().toLocaleTimeString(),
+          isOffline: true
+        };
+
+        const currentPending = await getFromStorage(KEYS.PENDING_ORDERS) || [];
+        const updatedPending = [...currentPending, newOfflineOrder];
+        await saveToStorage(KEYS.PENDING_ORDERS, updatedPending);
+
+        // Optimistically update UI
+        setOrders(prev => [newOfflineOrder, ...prev]);
+        setLoading(false);
+        return;
+      }
 
       // 1. Insert Order
       const { data: order, error: orderError } = await supabase

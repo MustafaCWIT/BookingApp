@@ -2,6 +2,8 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { supabase } from '../lib/supabase';
 import { useAuth } from './AuthContext';
 import { useDistributions } from './DistributionsContext';
+import { getFromStorage, saveToStorage, KEYS } from '../services/OfflineStorage';
+import { useNetwork } from './NetworkContext';
 
 export interface Store {
     id: string;
@@ -33,11 +35,24 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
     const [loading, setLoading] = useState(true);
     const { userId } = useAuth();
     const { selectedDistribution } = useDistributions();
+    const { isConnected } = useNetwork();
 
     // Fetch stores from Supabase
     const fetchStores = async () => {
         try {
             setLoading(true);
+
+            // Try to load from offline storage first
+            const cachedStores = await getFromStorage(KEYS.STORES);
+            if (cachedStores && cachedStores.length > 0) {
+                setStores(cachedStores);
+                setLoading(false); // fast render
+            }
+
+            if (!isConnected) {
+                setLoading(false);
+                return;
+            }
 
             // Build query
             let query = supabase
@@ -52,7 +67,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             const { data, error } = await query.order('name');
 
             if (error) {
-
+                if (!cachedStores) console.error("Fetch stores error:", error);
                 return;
             }
 
@@ -69,6 +84,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                     imageUrl: store.image_url,
                     distributionId: store.distribution_id,
                 }));
+                await saveToStorage(KEYS.STORES, mappedStores);
                 setStores(mappedStores);
             }
         } catch (error) {

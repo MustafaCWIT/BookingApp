@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useDistributions } from './DistributionsContext';
+import { getFromStorage, saveToStorage, KEYS } from '../services/OfflineStorage';
+import { useNetwork } from './NetworkContext';
 
 export interface Product {
     id: string;
@@ -25,11 +27,24 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const { selectedDistribution } = useDistributions();
+    const { isConnected } = useNetwork();
 
     // Fetch products from Supabase
     const fetchProducts = async () => {
         try {
             setLoading(true);
+
+            // Try to load from offline storage first
+            const cachedProducts = await getFromStorage(KEYS.PRODUCTS);
+            if (cachedProducts && cachedProducts.length > 0) {
+                setProducts(cachedProducts);
+                setLoading(false); // fast render
+            }
+
+            if (!isConnected) {
+                setLoading(false);
+                return;
+            }
 
             // Build query
             let query = supabase
@@ -45,7 +60,8 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
             const { data, error } = await query.order('name');
 
             if (error) {
-
+                // if error and we have cached data, we are fine, otherwise...
+                if (!cachedProducts) console.error("Fetch error and no cache:", error);
                 return;
             }
 
@@ -60,6 +76,8 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
                     stock: product.stock,
                     distributionId: product.distribution_id,
                 }));
+                // Save to storage
+                await saveToStorage(KEYS.PRODUCTS, mappedProducts);
                 setProducts(mappedProducts);
             }
         } catch (error) {

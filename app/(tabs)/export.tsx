@@ -28,7 +28,7 @@ const { width } = Dimensions.get('window');
 const ExportScreen = () => {
   const insets = useSafeAreaInsets();
   const { salesmanId, salesmanName } = useAuth();
-  const { getUnexportedOrders, deleteOrders, orders, loading: ordersLoading } = useOrders();
+  const { getUnexportedOrders, markOrdersAsExported, orders, loading: ordersLoading } = useOrders();
   const { distributions, loading: distsLoading } = useDistributions();
   const [isExporting, setIsExporting] = useState(false);
   const loading = ordersLoading || distsLoading || isExporting;
@@ -182,9 +182,9 @@ const ExportScreen = () => {
           window.document.body.removeChild(link);
           URL.revokeObjectURL(url);
 
-          // Delete orders after export
+          // Mark orders as exported instead of deleting
           const orderIds = unexportedOrders.map(o => o.id);
-          await deleteOrders(orderIds);
+          await markOrdersAsExported(orderIds);
 
           setExportSuccess(true);
           setTimeout(() => setExportSuccess(false), 3000);
@@ -226,16 +226,16 @@ const ExportScreen = () => {
           );
         }
 
-        // After successful share or save, delete the processed orders
+        // After successful share or save, mark processed orders as exported
         const orderIds = unexportedOrders.map(o => o.id);
-        await deleteOrders(orderIds);
+        await markOrdersAsExported(orderIds);
 
         setExportSuccess(true);
         setTimeout(() => setExportSuccess(false), 3000);
       } catch (shareError) {
-        // Sharing failed but file was already written - still delete processed orders as the file is on disk
+        // Sharing failed but file was already written - still mark processed orders as exported
         const orderIds = unexportedOrders.map(o => o.id);
-        await deleteOrders(orderIds);
+        await markOrdersAsExported(orderIds);
 
         Alert.alert(
           'Export Complete & List Cleared',

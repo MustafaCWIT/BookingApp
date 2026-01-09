@@ -11,6 +11,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  Keyboard,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -48,6 +49,7 @@ const LoginScreen = () => {
   };
 
   const handleLogin = async () => {
+    Keyboard.dismiss();
     if (validate()) {
       setLoading(true);
       try {
@@ -175,7 +177,10 @@ const LoginScreen = () => {
 
             <View style={styles.signupFooter}>
               <Text style={styles.signupFooterText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={() => router.replace('/(auth)/signup')}>
+              <TouchableOpacity onPress={() => {
+                Keyboard.dismiss();
+                router.replace('/(auth)/signup');
+              }}>
                 <Text style={styles.signupFooterLink}>Sign Up</Text>
               </TouchableOpacity>
             </View>

@@ -54,9 +54,9 @@ const ExportScreen = () => {
   const getShortDate = (date: Date) => {
     return date.toLocaleDateString('en-GB', {
       day: '2-digit',
-      month: 'short',
+      month: '2-digit',
       year: 'numeric',
-    });
+    }).replace(/\//g, '-');
   };
 
   // Calculate summary stats from unexported orders only
@@ -67,51 +67,6 @@ const ExportScreen = () => {
   const approvedOrders = unexportedOrders.filter(o => o.status === 'approved').length;
   const pendingOrders = unexportedOrders.filter(o => o.status === 'pending').length;
 
-  const generateCSV = () => {
-    const headers = [
-      'Salesman ID',
-      'Salesman Name',
-      'Distribution',
-      'Store Name',
-      'Store Address',
-      'Product Name',
-      'Product Code',
-      'Unit Price',
-      'Quantity',
-      'Line Total',
-      'Store Total',
-      'Order Date',
-      'Order Time',
-      'Status',
-    ].join(',');
-
-    const rows: string[] = [];
-
-    unexportedOrders.forEach(order => {
-      const distName = distributions.find(d => d.id === order.distributionId)?.name || 'N/A';
-      order.items.forEach((item, index) => {
-        rows.push([
-          salesmanId || 'N/A',
-          `"${salesmanName || 'User'}"`,
-          `"${distName}"`,
-          `"${order.storeName}"`,
-          `"${order.storeAddress}"`,
-          `"${item.productName}"`,
-          item.productCode,
-          item.price,
-          item.quantity,
-          item.lineTotal,
-          index === 0 ? order.totalAmount : '',
-          `"${order.date}"`,
-          `"${order.time}"`,
-          order.status,
-        ].join(','));
-      });
-    });
-
-    return `${headers}\n${rows.join('\n')}`;
-  };
-
   const generateSQL = () => {
     const sqlStatements: string[] = [];
 
@@ -119,8 +74,6 @@ const ExportScreen = () => {
     sqlStatements.push('-- SQL INSERT Statements for Orders Export');
     sqlStatements.push(`-- Generated on: ${new Date().toISOString()}`);
     sqlStatements.push(`-- Salesman ID: ${salesmanId || 'N/A'}`);
-    sqlStatements.push(`-- Salesman Name: ${salesmanName || 'User'}`);
-    sqlStatements.push(`-- Total Orders: ${unexportedOrders.length}`);
     sqlStatements.push('');
 
     if (unexportedOrders.length === 0) {
@@ -128,92 +81,67 @@ const ExportScreen = () => {
       return sqlStatements.join('\n');
     }
 
-    // Generate INSERT statements for orders table
-    sqlStatements.push('-- ============================================');
-    sqlStatements.push('-- ORDERS TABLE');
-    sqlStatements.push('-- ============================================');
-    sqlStatements.push('-- Table: orders');
-    sqlStatements.push('-- Columns: id, salesman_id, salesman_name, distribution_name, store_name, store_address, total_amount, order_date, order_time, status');
+    // Generate INSERT statements for order_header
+    sqlStatements.push('-- Table: order_header');
+    sqlStatements.push('-- Columns: order_id, customer_type_id, ob_id, sm_id, dist_id, order_date');
     sqlStatements.push('');
 
     unexportedOrders.forEach(order => {
-      const orderDate = order.date.replace(/\s/g, ' ');
-      const orderTime = order.time;
-      const status = order.status;
-      const distName = distributions.find(d => d.id === order.distributionId)?.name || 'N/A';
+      const dist = distributions.find(d => d.id === order.distributionId);
+
+      const orderId = order.id;
+      const customerTypeId = order.customerTypeId || 'NULL';
+      const obId = order.obId || 'NULL';
+      const smId = order.smId || 'NULL';
+      const distId = dist?.distId || 'NULL';
+      const orderDate = order.createdAt ? order.createdAt.replace('T', ' ').replace(/Z$/, '') : 'NULL';
 
       sqlStatements.push(
-        `INSERT INTO orders (id, salesman_id, salesman_name, distribution_name, store_name, store_address, total_amount, order_date, order_time, status) VALUES (` +
-        `'${order.id}', ` +
-        `'${salesmanId || 'N/A'}', ` +
-        `'${(salesmanName || 'User').replace(/'/g, "''")}', ` +
-        `'${distName.replace(/'/g, "''")}', ` +
-        `'${order.storeName.replace(/'/g, "''")}', ` +
-        `'${order.storeAddress.replace(/'/g, "''")}', ` +
-        `${order.totalAmount}, ` +
-        `'${orderDate}', ` +
-        `'${orderTime}', ` +
-        `'${status}'` +
+        `INSERT INTO order_header (order_id, customer_type_id, ob_id, sm_id, dist_id, order_date) VALUES (` +
+        `'${orderId}', ` +
+        `${customerTypeId}, ` +
+        `${obId}, ` +
+        `${smId}, ` +
+        `${distId}, ` +
+        `'${orderDate}'` +
         `);`
       );
     });
 
     sqlStatements.push('');
-    sqlStatements.push('-- ============================================');
-    sqlStatements.push('-- ORDER ITEMS TABLE');
-    sqlStatements.push('-- ============================================');
     sqlStatements.push('-- Table: order_items');
-    sqlStatements.push('-- Columns: id, order_id, product_name, product_code, unit_price, quantity, line_total');
+    sqlStatements.push('-- Columns: id, order_id, product_id, price, qty, dist_id');
     sqlStatements.push('');
 
-    // Generate INSERT statements for order_items table
-    let itemId = 1;
-    let totalItems = 0;
-
     unexportedOrders.forEach(order => {
+      const dist = distributions.find(d => d.id === order.distributionId);
+      const distId = dist?.distId || 'NULL';
+
       if (order.items && order.items.length > 0) {
         order.items.forEach(item => {
+          const productId = item.intProductId || 'NULL';
+          const price = item.price;
+          const quantity = item.quantity;
+          const itemId = item.id;
+
           sqlStatements.push(
-            `INSERT INTO order_items (id, order_id, product_name, product_code, unit_price, quantity, line_total) VALUES (` +
-            `${itemId}, ` +
+            `INSERT INTO order_items (id, order_id, product_id, price, qty, dist_id) VALUES (` +
+            `'${itemId}', ` +
             `'${order.id}', ` +
-            `'${item.productName.replace(/'/g, "''")}', ` +
-            `'${item.productCode}', ` +
-            `${item.price}, ` +
-            `${item.quantity}, ` +
-            `${item.lineTotal}` +
+            `${productId}, ` +
+            `${price}, ` +
+            `${quantity}, ` +
+            `${distId}` +
             `);`
           );
-          itemId++;
-          totalItems++;
         });
       }
     });
 
-    if (totalItems === 0) {
-      sqlStatements.push('-- No order items to export');
-    }
-
     sqlStatements.push('');
-    sqlStatements.push(`-- Total Order Items: ${totalItems}`);
     sqlStatements.push('-- End of SQL Export');
 
-    const sqlContent = sqlStatements.join('\n');
-
-
-
-    return sqlContent;
-  };
-
-  const generateCombinedFile = () => {
-    const csvContent = generateCSV();
-    const sqlContent = generateSQL();
-
-    // Combine CSV and SQL with a clear separator
-    const separator = '\n\n' + '='.repeat(80) + '\n';
-    const sqlHeader = 'SQL INSERT QUERIES\n' + '='.repeat(80) + '\n\n';
-
-    return csvContent + separator + sqlHeader + sqlContent;
+    return sqlStatements.join('\n');
   };
 
   const handleExport = async () => {
@@ -226,15 +154,25 @@ const ExportScreen = () => {
     setExportSuccess(false);
 
     try {
-      const combinedContent = generateCombinedFile();
-      const baseFileName = `Orders_${salesmanId || 'USER'}_${getShortDate(selectedDate).replace(/\s/g, '_')}`;
-      const fileName = `${baseFileName}.csv`;
+      const sqlContent = generateSQL();
+      // Get the first unexported order to extract distribution details
+      const firstOrder = unexportedOrders[0];
+      const dist = distributions.find(d => d.id === firstOrder?.distributionId);
+
+      const clientCode = dist?.clientCode || 'UnknownClient';
+      const orderDate = getShortDate(selectedDate);
+      // Use salesmanId as ob_id (order booker id)
+      const obId = salesmanId || 'UnknownBooker';
+      const distId = dist?.distId || 'UnknownDistId';
+
+      const baseFileName = `${clientCode}-${orderDate}-${obId}-${distId}`;
+      const fileName = `${baseFileName}.sql`;
 
       // Handle different platforms
       if (Platform.OS === 'web') {
         // Web: Use blob download
         if (typeof window !== 'undefined' && window.document) {
-          const blob = new Blob([combinedContent], { type: 'text/csv' });
+          const blob = new Blob([sqlContent], { type: 'text/sql' });
           const url = URL.createObjectURL(blob);
           const link = window.document.createElement('a');
           link.href = url;
@@ -258,13 +196,10 @@ const ExportScreen = () => {
       const docDir = FileSystem.documentDirectory;
       const fileUri = docDir ? `${docDir}${fileName}` : fileName;
 
-
-
-      // Write combined file
-      await FileSystem.writeAsStringAsync(fileUri, combinedContent, {
+      // Write SQL file
+      await FileSystem.writeAsStringAsync(fileUri, sqlContent, {
         encoding: FileSystem.EncodingType.UTF8,
       });
-
 
       // Verify file was written by reading it back
       const verifyFile = await FileSystem.readAsStringAsync(fileUri);
@@ -279,9 +214,9 @@ const ExportScreen = () => {
 
         if (canShare) {
           await Sharing.shareAsync(fileUri, {
-            mimeType: 'text/csv',
+            mimeType: 'text/plain', // Use text/plain for .sql
             dialogTitle: 'Share Orders Export',
-            UTI: 'public.comma-separated-values-text',
+            UTI: 'public.plain-text',
           });
         } else {
           // On platforms without sharing, show success message with file path

@@ -27,7 +27,7 @@ const statusConfig = {
 
 export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
-  const { orders, salesmen, distributions, loading, refreshData, approveOrder, rejectOrder, getOrdersByStatus } = useAdmin();
+  const { orders, salesmen, distributions, loading, loadingOrders, refreshData, approveOrder, rejectOrder, getOrdersByStatus } = useAdmin();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<OrderStatus | 'all'>('all');
   const [selectedSalesman, setSelectedSalesman] = useState<string | 'all'>('all');
@@ -219,7 +219,7 @@ export default function OrdersScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={loading} />
+      <LoadingOverlay visible={loadingOrders} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>

@@ -13,6 +13,7 @@ export interface OrderItem {
   quantity: number;
   lineTotal: number;
   productId?: string; // Add productId for database linkage
+  intProductId?: number;
 }
 
 export interface Order {
@@ -28,6 +29,10 @@ export interface Order {
   exported: boolean; // Track if order has been exported
   locationVerified: boolean; // Track if order was placed at store location
   distributionId?: string; // Distribution ID for the order
+  customerTypeId?: number | null;
+  obId?: number | null;
+  smId?: number | null;
+  createdAt: string;
 }
 
 interface OrdersContextType {
@@ -77,9 +82,15 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
         .from('orders')
         .select(`
           *,
+          *,
+          stores (
+            customer_type_id,
+            ob_id,
+            sm_id
+          ),
           order_items (
             *,
-            products (name, product_code, price)
+            products (name, product_code, price, product_id)
           )
         `)
         .eq('user_id', userId)
@@ -108,9 +119,11 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             minute: '2-digit',
             hour12: true,
           }),
+          createdAt: order.created_at,
           items: order.order_items.map((item: any) => ({
             id: item.id,
             productId: item.product_id,
+            intProductId: item.products?.product_id, // Map integer product_id
             productName: item.product_name || item.products?.name,
             productCode: item.product_code || item.products?.product_code,
             price: item.price,
@@ -118,6 +131,9 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             lineTotal: item.line_total,
           })),
           distributionId: order.distribution_id,
+          customerTypeId: order.stores?.customer_type_id,
+          obId: order.stores?.ob_id,
+          smId: order.stores?.sm_id,
         }));
         setOrders(mappedOrders);
       }

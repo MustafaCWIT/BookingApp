@@ -63,6 +63,9 @@ export const DistributionsProvider = ({ children }: { children: ReactNode }) => 
                     code: dist.code,
                     description: dist.description,
                     isActive: dist.is_active,
+                    distId: dist.dist_id,
+                    clientName: dist.client_name,
+                    clientCode: dist.client_code,
                 }));
 
                 // Map user distributions

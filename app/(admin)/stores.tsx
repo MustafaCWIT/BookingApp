@@ -658,6 +658,13 @@ export default function StoresScreen() {
                 {item.isDefault ? 'Default' : 'Registered'}
               </Text>
             </View>
+            {item.popType && (
+              <View style={[styles.typeBadge, { backgroundColor: '#f3e5f5', marginLeft: 6 }]}>
+                <Text style={[styles.typeText, { color: '#7b1fa2' }]}>
+                  {item.popType}
+                </Text>
+              </View>
+            )}
           </View>
           <View style={styles.addressRow}>
             <Ionicons name="location-outline" size={12} color="#666" />

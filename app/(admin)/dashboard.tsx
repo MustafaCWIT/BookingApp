@@ -210,12 +210,6 @@ export default function AdminDashboard() {
           </View>
           <View style={styles.quickStatDivider} />
           <View style={styles.quickStat}>
-            <View style={[styles.quickStatDot, { backgroundColor: '#2196f3' }]} />
-            <Text style={styles.quickStatLabel}>Active</Text>
-            <Text style={styles.quickStatValue}>{stats.activeSalesmen}</Text>
-          </View>
-          <View style={styles.quickStatDivider} />
-          <View style={styles.quickStat}>
             <View style={[styles.quickStatDot, { backgroundColor: '#9c27b0' }]} />
             <Text style={styles.quickStatLabel}>Stores</Text>
             <Text style={styles.quickStatValue}>{stats.totalStores}</Text>
@@ -366,7 +360,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: '#fff',
     borderRadius: 12,
-    padding: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
     marginBottom: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -377,6 +372,8 @@ const styles = StyleSheet.create({
   quickStat: {
     flex: 1,
     alignItems: 'center',
+    minWidth: 0,
+    paddingHorizontal: 2,
   },
   quickStatDot: {
     width: 6,
@@ -388,6 +385,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: '#666',
     marginBottom: 2,
+    textAlign: 'center',
   },
   quickStatValue: {
     fontSize: 14,
@@ -397,7 +395,7 @@ const styles = StyleSheet.create({
   quickStatDivider: {
     width: 1,
     backgroundColor: '#e8ecf4',
-    marginHorizontal: 8,
+    marginHorizontal: 2,
   },
   sectionHeader: {
     flexDirection: 'row',

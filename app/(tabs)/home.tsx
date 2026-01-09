@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,7 +31,6 @@ import { useStores, Store } from '../../contexts/StoresContext';
 import { useProducts } from '../../contexts/ProductsContext';
 import { StoreImage } from '../../components/StoreImage';
 import { DistributionSelector, DistributionBadge } from '../../components/DistributionSelector';
-import { LoadingOverlay } from '../../components/LoadingOverlay';
 
 const { width } = Dimensions.get('window');
 
@@ -52,7 +52,7 @@ export default function HomeScreen() {
   const { salesmanId, salesmanName } = useAuth();
   const { products, loading: productsLoading } = useProducts();
   const { distributions, selectedDistribution, selectDistribution, loading: distsLoading } = useDistributions();
-  const { orders, loading: ordersLoading, getOrdersByStatus, getOrderStats, updateOrder, deleteOrder } = useOrders();
+  const { orders, loading: ordersLoading, getOrdersByStatus, getOrderStats, updateOrder, deleteOrder, refreshOrders } = useOrders();
   const { getAllStores, loading: storesLoading } = useStores();
   const { clearCart, addToCart, cart, updateCartItem, removeFromCart, getCartTotal } = useCart();
 
@@ -67,6 +67,16 @@ export default function HomeScreen() {
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [isCheckingLocation, setIsCheckingLocation] = useState(false);
   const [distributionModalVisible, setDistributionModalVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refreshOrders();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // Hide bottom tab bar when modals are open
   useEffect(() => {
@@ -535,7 +545,6 @@ export default function HomeScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <StatusBar barStyle="light-content" backgroundColor="#1a73e8" translucent={false} />
-      <LoadingOverlay visible={loading} />
 
       {/* Header */}
       <LinearGradient colors={['#1a73e8', '#0d47a1']} style={[styles.header, { paddingTop: insets.top }]}>
@@ -631,6 +640,14 @@ export default function HomeScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || loading}
+            onRefresh={onRefresh}
+            colors={['#1a73e8']}
+            tintColor="#1a73e8"
+          />
+        }
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Ionicons name="document-outline" size={64} color="#ccc" />

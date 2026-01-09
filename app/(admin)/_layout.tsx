@@ -14,19 +14,22 @@ export default function AdminLayout() {
           backgroundColor: "#fff",
           borderTopWidth: 1,
           borderTopColor: "#e8ecf4",
-          height: Platform.OS === 'android' ? 60 : 75,
-          paddingBottom: Platform.OS === 'android' ? 8 : 22,
-          paddingTop: 8,
-          paddingHorizontal: 4,
+          height: Platform.OS === 'android' ? 75 : 88,
+          paddingBottom: Platform.OS === 'android' ? 16 : 28,
+          paddingTop: 10,
+          paddingHorizontal: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 5.8,
-          fontWeight: "500",
-          marginBottom: Platform.OS === 'ios' ? -5 : 0,
+          fontSize: 9,
+          fontWeight: "600",
+          marginTop: 2,
         },
         tabBarItemStyle: {
-          padding: 0,
-          flex: 1,
+          paddingVertical: 4,
+          minWidth: 50,
+        },
+        tabBarIconStyle: {
+          marginBottom: -2,
         },
         headerShown: false,
       }}
@@ -36,7 +39,7 @@ export default function AdminLayout() {
         options={{
           title: "Dashboard",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="stats-chart" size={24} color={color} />
+            <Ionicons name="stats-chart" size={22} color={color} />
           ),
         }}
       />
@@ -45,16 +48,16 @@ export default function AdminLayout() {
         options={{
           title: "Salesmen",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="people" size={24} color={color} />
+            <Ionicons name="people" size={22} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="distributions"
         options={{
-          title: "Distributions",
+          title: "Dist",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="business" size={24} color={color} />
+            <Ionicons name="business" size={22} color={color} />
           ),
         }}
       />
@@ -63,7 +66,7 @@ export default function AdminLayout() {
         options={{
           title: "Orders",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="receipt" size={24} color={color} />
+            <Ionicons name="receipt" size={22} color={color} />
           ),
         }}
       />
@@ -72,7 +75,7 @@ export default function AdminLayout() {
         options={{
           title: "Stores",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="storefront" size={24} color={color} />
+            <Ionicons name="storefront" size={22} color={color} />
           ),
         }}
       />
@@ -81,7 +84,7 @@ export default function AdminLayout() {
         options={{
           title: "Products",
           tabBarIcon: ({ color }) => (
-            <Ionicons name="cube" size={24} color={color} />
+            <Ionicons name="cube" size={22} color={color} />
           ),
         }}
       />

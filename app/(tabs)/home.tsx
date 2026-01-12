@@ -95,9 +95,38 @@ export default function HomeScreen() {
     });
   }, [viewModalVisible, cartModalVisible, navigation]);
 
-  const filteredOrders = getOrdersByStatus(activeTab);
-  const allOrders = getOrdersByStatus('all');
-  const stats = getOrderStats();
+  // Get today's date in YYYY-MM-DD format for comparison
+  const getTodayDateString = () => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  };
+
+  // Filter orders to show only today's orders
+  const filterTodayOrders = (ordersList: Order[]) => {
+    const todayStr = getTodayDateString();
+    return ordersList.filter(order => {
+      // Extract date part from createdAt (ISO string format: YYYY-MM-DDTHH:mm:ss)
+      const orderDateStr = order.createdAt?.split('T')[0];
+      return orderDateStr === todayStr;
+    });
+  };
+
+  const allOrdersFromContext = getOrdersByStatus('all');
+  const todayAllOrders = filterTodayOrders(allOrdersFromContext);
+
+  const filteredOrdersFromContext = getOrdersByStatus(activeTab);
+  const filteredOrders = filterTodayOrders(filteredOrdersFromContext);
+  const allOrders = todayAllOrders;
+
+  // Calculate stats for today's orders only
+  const stats = {
+    draft: todayAllOrders.filter(o => o.status === 'draft').length,
+    pending: todayAllOrders.filter(o => o.status === 'pending').length,
+    approved: todayAllOrders.filter(o => o.status === 'approved').length,
+    rejected: todayAllOrders.filter(o => o.status === 'rejected').length,
+    exported: todayAllOrders.filter(o => o.status === 'exported').length,
+    total: todayAllOrders.reduce((sum, o) => sum + o.totalAmount, 0),
+  };
 
   // Filter orders by search query
   const searchFilteredOrders = searchQuery.trim()
@@ -131,6 +160,17 @@ export default function HomeScreen() {
 
   const formatCurrency = (amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
+  };
+
+  // Format orderDate (YYYY-MM-DD) to readable format
+  const formatOrderDate = (orderDate: string) => {
+    if (!orderDate) return 'N/A';
+    const date = new Date(orderDate + 'T00:00:00'); // Add time to avoid timezone issues
+    return date.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   };
 
   const handleViewOrder = (order: Order) => {
@@ -472,8 +512,8 @@ export default function HomeScreen() {
             <Text style={styles.detailTextSmallContent}>{item.itemsCount} Items</Text>
           </View>
           <View style={styles.detailItemSmall}>
-            <Ionicons name="time-outline" size={12} color="#666" />
-            <Text style={styles.detailTextSmallContent}>{item.date} • {item.time}</Text>
+            <Ionicons name="calendar-outline" size={12} color="#666" />
+            <Text style={styles.detailTextSmallContent}>{formatOrderDate(item.orderDate)}</Text>
           </View>
           <View style={styles.priceContainer}>
             <Text style={styles.totalAmountSmall}>{formatCurrency(item.totalAmount)}</Text>

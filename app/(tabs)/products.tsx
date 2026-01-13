@@ -141,6 +141,7 @@ const ProductSelectionScreen = () => {
     }));
 
     // Add order using OrdersContext
+    const now = new Date();
     await addOrder({
       storeId: selectedStore!.id,
       storeName: selectedStore!.name,
@@ -149,6 +150,9 @@ const ProductSelectionScreen = () => {
       totalAmount: cartTotal,
       status: 'draft',
       locationVerified,
+      distributionId: selectedDistribution?.id,
+      createdAt: now.toISOString(),
+      orderDate: now.toISOString().split('T')[0],
     });
 
     // Clear cart and close modal
@@ -267,6 +271,7 @@ const ProductSelectionScreen = () => {
 
       // Location verified - proceed with order creation
       await createOrder(true); // Location verified - within geofence
+      setIsCheckingLocation(false);
     } catch (error: any) {
       // Show confirm anyway option for any location-related error
       Alert.alert(
@@ -288,9 +293,7 @@ const ProductSelectionScreen = () => {
           },
         ]
       );
-      return;
-    } finally {
-      setIsCheckingLocation(false);
+      // Don't reset isCheckingLocation here - let the Alert handlers manage it
     }
   };
 

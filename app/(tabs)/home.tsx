@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -591,14 +591,19 @@ export default function HomeScreen() {
     );
   };
 
-  const tabs = [
-    { key: 'all', label: 'All', count: allOrders.length },
-    { key: 'draft', label: 'Draft', count: stats.draft },
-    { key: 'pending', label: 'Pending', count: stats.pending },
-    { key: 'approved', label: 'Approved', count: stats.approved },
-    { key: 'rejected', label: 'Rejected', count: stats.rejected },
-    { key: 'exported', label: 'Exported', count: (stats as any).exported || 0 },
-  ];
+  // Dynamic tabs - only show statuses that have orders
+  const tabs = useMemo(() => {
+    const allTabs = [
+      { key: 'all', label: 'All', count: allOrders.length },
+      { key: 'draft', label: 'Draft', count: stats.draft },
+      { key: 'pending', label: 'Pending', count: stats.pending },
+      { key: 'approved', label: 'Approved', count: stats.approved },
+      { key: 'rejected', label: 'Rejected', count: stats.rejected },
+      { key: 'exported', label: 'Exported', count: (stats as any).exported || 0 },
+    ];
+    // Always show 'All', filter others with zero count
+    return allTabs.filter(tab => tab.key === 'all' || tab.count > 0);
+  }, [allOrders.length, stats]);
 
   return (
     <KeyboardAvoidingView
@@ -651,10 +656,12 @@ export default function HomeScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.tabsContainer}
           keyExtractor={(item) => item.key}
+          keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
             <TouchableOpacity
               style={[styles.tab, activeTab === item.key && styles.activeTab]}
               onPress={() => setActiveTab(item.key as any)}
+              activeOpacity={0.7}
             >
               <Text style={[styles.tabText, activeTab === item.key && styles.activeTabText]}>
                 {item.label}
@@ -1120,14 +1127,12 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     backgroundColor: '#fff',
     gap: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#e8ecf4',
   },
   activeTab: {
     backgroundColor: '#1a73e8',
+    borderColor: '#1a73e8',
   },
   tabText: {
     fontSize: 13,

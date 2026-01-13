@@ -35,8 +35,6 @@ const { width, height } = Dimensions.get('window');
 // Store interface is imported from StoresContext
 // Products are fetched from ProductsContext
 
-const categories = ['All', 'Dairy', 'Beverages', 'Cooking', 'Spices', 'Home Care', 'Personal Care', 'Grocery', 'Desserts'];
-
 const ProductSelectionScreen = () => {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -79,6 +77,26 @@ const ProductSelectionScreen = () => {
     store.name.toLowerCase().includes(storeSearch.trim().toLowerCase()) ||
     store.address.toLowerCase().includes(storeSearch.trim().toLowerCase())
   ), [stores, storeSearch]);
+
+  // Dynamic categories with counts from products
+  const categories = useMemo(() => {
+    const categoryCountMap: Record<string, number> = {};
+    products.forEach(product => {
+      if (product.category) {
+        categoryCountMap[product.category] = (categoryCountMap[product.category] || 0) + 1;
+      }
+    });
+
+    // Build categories array with 'All' first, then sorted by count (descending)
+    const categoryEntries = Object.entries(categoryCountMap)
+      .sort((a, b) => b[1] - a[1]) // Sort by count descending
+      .map(([name, count]) => ({ name, count }));
+
+    return [
+      { name: 'All', count: products.length },
+      ...categoryEntries
+    ];
+  }, [products]);
 
   const filteredProducts = useMemo(() => products.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(productSearch.trim().toLowerCase()) ||
@@ -406,6 +424,9 @@ const ProductSelectionScreen = () => {
                       // Clear cart if switching to a different store
                       if (selectedStore?.id !== item.id) {
                         clearCart();
+                        // Reset filters when switching stores
+                        setSelectedCategory('All');
+                        setProductSearch('');
                       }
                       setSelectedStore(item);
                       setStoreModalVisible(false);
@@ -650,7 +671,9 @@ const ProductSelectionScreen = () => {
         onSelect={(dist) => {
           selectDistribution(dist);
           setDistributionModalVisible(false);
-          // Clear selected store when distribution changes
+          // Clear filters and selected store when distribution changes
+          setSelectedCategory('All');
+          setProductSearch('');
           if (selectedStore) {
             setSelectedStore(null);
             clearCart();
@@ -682,21 +705,32 @@ const ProductSelectionScreen = () => {
             data={categories}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.categoriesContainer}
-            keyExtractor={(item) => item}
+            keyExtractor={(item) => item.name}
             renderItem={({ item }) => (
               <TouchableOpacity
                 style={[
                   styles.categoryChip,
-                  selectedCategory === item && styles.categoryChipActive
+                  selectedCategory === item.name && styles.categoryChipActive
                 ]}
-                onPress={() => setSelectedCategory(item)}
+                onPress={() => setSelectedCategory(item.name)}
               >
                 <Text style={[
                   styles.categoryChipText,
-                  selectedCategory === item && styles.categoryChipTextActive
+                  selectedCategory === item.name && styles.categoryChipTextActive
                 ]}>
-                  {item}
+                  {item.name}
                 </Text>
+                <View style={[
+                  styles.categoryCount,
+                  selectedCategory === item.name && styles.categoryCountActive
+                ]}>
+                  <Text style={[
+                    styles.categoryCountText,
+                    selectedCategory === item.name && styles.categoryCountTextActive
+                  ]}>
+                    {item.count}
+                  </Text>
+                </View>
               </TouchableOpacity>
             )}
           />
@@ -713,6 +747,12 @@ const ProductSelectionScreen = () => {
           showsVerticalScrollIndicator={false}
           numColumns={2}
           columnWrapperStyle={styles.productsRow}
+          extraData={cart}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          initialNumToRender={8}
+          updateCellsBatchingPeriod={50}
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Ionicons name="cube-outline" size={64} color="#ccc" />
@@ -1042,7 +1082,10 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   categoryChip: {
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 14,
+    paddingRight: 10,
     paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#fff',
@@ -1051,6 +1094,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 4,
     elevation: 2,
+    gap: 6,
   },
   categoryChipActive: {
     backgroundColor: '#1a73e8',
@@ -1061,6 +1105,25 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   categoryChipTextActive: {
+    color: '#fff',
+  },
+  categoryCount: {
+    backgroundColor: '#f0f0f0',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    minWidth: 24,
+    alignItems: 'center',
+  },
+  categoryCountActive: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  categoryCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#666',
+  },
+  categoryCountTextActive: {
     color: '#fff',
   },
   productsList: {

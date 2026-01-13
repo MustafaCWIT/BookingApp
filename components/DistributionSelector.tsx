@@ -82,7 +82,7 @@ export const DistributionSelector: React.FC<DistributionSelectorProps> = ({
                         {/* Date Selector */}
                         {!isPropDriven && (
                             <View style={styles.dateSelectorContainer}>
-                                <Text style={styles.dateLabel}>Order Date:</Text>
+                                <Text style={styles.dateSectionTitle}>Order Date</Text>
                                 <TouchableOpacity
                                     style={styles.dateButton}
                                     onPress={() => setShowDatePicker(true)}
@@ -318,23 +318,27 @@ const styles = StyleSheet.create({
     },
     dateSelectorContainer: {
         paddingHorizontal: 20,
-        paddingBottom: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: '#f0f0f0',
+        paddingVertical: 16,
+        backgroundColor: '#f8f9fc',
+        marginHorizontal: 16,
+        marginTop: 16,
         marginBottom: 10,
+        borderRadius: 12,
     },
-    dateLabel: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#666',
-        marginBottom: 8,
+    dateSectionTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#1a1a1a',
+        marginBottom: 10,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
     },
     dateButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#f8f9fc',
+        backgroundColor: '#fff',
         padding: 12,
-        borderRadius: 12,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: '#e8ecf4',
     },

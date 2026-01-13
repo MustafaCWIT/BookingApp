@@ -23,8 +23,11 @@
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
       ],
+      "usesCleartextTraffic": true,
       "package": "com.mustafacwit.VBOOK"
     },
     "web": {
@@ -62,15 +65,10 @@
       "@react-native-community/datetimepicker"
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "aaac515f-9c90-4d16-9670-71cd64efe04a"
-      }
-    },
-    "owner": "mustafacwit"
+      "router": {}
+    }
   }
 }

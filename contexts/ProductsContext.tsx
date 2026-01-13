@@ -91,6 +91,10 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         if (selectedDistribution) {
             fetchProducts();
+        } else {
+            // No distribution selected - clear products and stop loading
+            setProducts([]);
+            setLoading(false);
         }
     }, [selectedDistribution]);
 

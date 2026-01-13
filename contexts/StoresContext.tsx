@@ -101,8 +101,9 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
             setStores([]);
             fetchStores();
         } else {
-            // Clear stores if no distribution is selected
+            // Clear stores if no distribution is selected and stop loading
             setStores([]);
+            setLoading(false);
         }
     }, [selectedDistribution]);
 

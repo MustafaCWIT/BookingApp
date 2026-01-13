@@ -37,6 +37,7 @@ export interface Order {
   createdAt: string;
   orderDate: string; // User-selected date from distribution modal (YYYY-MM-DD format)
   isOffline?: boolean;
+  deliverySmId?: string; // Assigned delivery salesman's salesman_id
 }
 
 interface OrdersContextType {
@@ -62,7 +63,7 @@ interface OrdersContextType {
 const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
 
 export const OrdersProvider = ({ children }: { children: ReactNode }) => {
-  const { userId } = useAuth();
+  const { userId, salesmanId } = useAuth();
   const { selectedDistribution, selectedDate } = useDistributions();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
@@ -102,7 +103,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
                 distribution_id: orderData.distributionId,
                 order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
                 created_at: orderData.createdAt,
-                order_date: orderData.orderDate
+                order_date: orderData.orderDate,
+                delivery_sm_id: orderData.deliverySmId, // Assigned delivery salesman
               },
             ])
             .select()
@@ -236,6 +238,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           customerTypeId: order.stores?.customer_type_id,
           obId: order.stores?.ob_id,
           smId: order.stores?.sm_id,
+          deliverySmId: order.delivery_sm_id, // Assigned delivery salesman
         }));
 
         // Save fresh data to storage
@@ -252,6 +255,36 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Find delivery salesman assigned to this booker
+  const findDeliverySalesman = async (): Promise<string | null> => {
+    if (!salesmanId) return null;
+
+    try {
+      // Find delivery user whose assigned_booker_ids contains current booker's salesmanId
+      const { data, error } = await supabase
+        .from('users')
+        .select('salesman_id')
+        .eq('role', 'delivery')
+        .eq('is_active', true)
+        .contains('assigned_booker_ids', [salesmanId]);
+
+      if (error) {
+        console.error('Error finding delivery salesman:', error);
+        return null;
+      }
+
+      // Return the first matching delivery salesman's salesman_id
+      if (data && data.length > 0) {
+        return data[0].salesman_id;
+      }
+
+      return null;
+    } catch (error) {
+      console.error('Error in findDeliverySalesman:', error);
+      return null;
+    }
+  };
+
   const addOrder = async (orderData: Omit<Order, 'id' | 'date' | 'time' | 'exported'> & { locationVerified: boolean }) => {
     if (!userId) {
       return;
@@ -265,6 +298,9 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
       const createdAtIso = now.toISOString();
       // Store the user-selected date in YYYY-MM-DD format for order_date
       const orderDateStr = selectedDate.toISOString().split('T')[0];
+
+      // Find assigned delivery salesman for this booker
+      const deliverySmId = await findDeliverySalesman();
 
       if (!isConnected) {
         // Handle Offline Order Creation
@@ -284,7 +320,8 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
           orderDate: orderDateStr,
           date: now.toLocaleDateString('en-GB'),
           time: now.toLocaleTimeString(),
-          isOffline: true
+          isOffline: true,
+          deliverySmId: deliverySmId || undefined, // Assigned delivery salesman
         };
 
         const currentPending = await getFromStorage(KEYS.PENDING_ORDERS) || [];
@@ -313,6 +350,7 @@ export const OrdersProvider = ({ children }: { children: ReactNode }) => {
             order_number: `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`, // Generate a unique order number
             created_at: createdAtIso, // Current date/time when order is created
             order_date: orderDateStr, // User-selected date from distribution modal
+            delivery_sm_id: deliverySmId, // Assigned delivery salesman
           },
         ])
         .select()

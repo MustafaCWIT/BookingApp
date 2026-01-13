@@ -15,6 +15,7 @@ database/*
 docs/*
 .sql
 distributions_migration.sql
+.expo/
 
 # Native
 .kotlin/

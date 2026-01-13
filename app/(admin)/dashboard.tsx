@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ScrollView,
   RefreshControl,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,11 +26,14 @@ export default function AdminDashboard() {
 
 
 
-  const pendingOrders = orders.filter(o => o.status === 'pending').slice(0, 5);
+  const pendingOrders = useMemo(() =>
+    orders.filter(o => o.status === 'pending').slice(0, 5),
+    [orders]
+  );
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = useCallback((amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
-  };
+  }, []);
 
   const handleApprove = async (orderId: string) => {
     Alert.alert(
@@ -74,7 +78,7 @@ export default function AdminDashboard() {
     );
   };
 
-  const statCards = [
+  const statCards = useMemo(() => [
     {
       label: 'Pending Orders',
       value: stats.pendingOrders,
@@ -103,9 +107,9 @@ export default function AdminDashboard() {
       color: '#9c27b0',
       bg: '#f3e5f5',
     },
-  ];
+  ], [stats, formatCurrency]);
 
-  const renderPendingOrder = ({ item }: { item: AdminOrder }) => (
+  const renderPendingOrder = useCallback(({ item }: { item: AdminOrder }) => (
     <View style={styles.pendingCard}>
       <View style={styles.pendingHeader}>
         <View style={styles.pendingInfo}>
@@ -144,7 +148,7 @@ export default function AdminDashboard() {
         </TouchableOpacity>
       </View>
     </View>
-  );
+  ), [formatCurrency]);
 
   // Show overlay only on initial load (when we have no data yet)
   const isInitialLoad = loading && stats.totalOrders === 0 && orders.length === 0;
@@ -232,7 +236,11 @@ export default function AdminDashboard() {
           )}
         </View>
 
-        {pendingOrders.length === 0 ? (
+        {isInitialLoad ? (
+          <View style={styles.loadingState}>
+            <ActivityIndicator size="large" color="#d32f2f" />
+          </View>
+        ) : pendingOrders.length === 0 ? (
           <View style={styles.emptyState}>
             <View style={styles.emptyIconContainer}>
               <Ionicons name="clipboard-outline" size={32} color="#ccc" />
@@ -504,6 +512,14 @@ const styles = StyleSheet.create({
   },
   rejectBtn: {
     backgroundColor: '#ffebee',
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+    backgroundColor: '#fff',
+    borderRadius: 12,
   },
   emptyState: {
     alignItems: 'center',

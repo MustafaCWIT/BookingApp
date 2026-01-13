@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -48,20 +48,19 @@ export default function SalesmenScreen() {
   const [isAdding, setIsAdding] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = useCallback((amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
-  };
+  }, []);
 
-  const filteredSalesmen = searchQuery.trim()
-    ? (() => {
-      const query = searchQuery.trim().toLowerCase();
-      return salesmen.filter(s =>
-        s.salesmanName.toLowerCase().includes(query) ||
-        s.salesmanId.toLowerCase().includes(query) ||
-        (s.email && s.email.toLowerCase().includes(query))
-      );
-    })()
-    : salesmen;
+  const filteredSalesmen = useMemo(() => {
+    if (!searchQuery.trim()) return salesmen;
+    const query = searchQuery.trim().toLowerCase();
+    return salesmen.filter(s =>
+      s.salesmanName.toLowerCase().includes(query) ||
+      s.salesmanId.toLowerCase().includes(query) ||
+      (s.email && s.email.toLowerCase().includes(query))
+    );
+  }, [salesmen, searchQuery]);
 
   // Selection functions
   const toggleSalesmanSelection = (salesmanId: string) => {
@@ -325,7 +324,7 @@ export default function SalesmenScreen() {
     }
   };
 
-  const renderSalesmanCard = ({ item }: { item: AdminSalesman }) => (
+  const renderSalesmanCard = useCallback(({ item }: { item: AdminSalesman }) => (
     <TouchableOpacity
       style={[styles.salesmanCard, isSelected(item.id) && styles.salesmanCardSelected]}
       onPress={() => {
@@ -439,7 +438,7 @@ export default function SalesmenScreen() {
         )}
       </View>
     </TouchableOpacity>
-  );
+  ), [selectionMode, selectedSalesmen, updatingStatusId, formatCurrency]);
 
   if (showRegisterForm) {
     return (
@@ -725,16 +724,22 @@ export default function SalesmenScreen() {
         renderItem={renderSalesmanCard}
         keyExtractor={(item) => item.id}
         extraData={[selectionMode, selectedSalesmen]}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, filteredSalesmen.length === 0 && styles.listContentEmpty]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={refreshData} colors={['#d32f2f']} />
+          <RefreshControl refreshing={loading && salesmen.length > 0} onRefresh={refreshData} colors={['#d32f2f']} />
         }
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="people-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyText}>No salesmen found</Text>
-          </View>
+          loadingSalesmen ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="large" color="#d32f2f" />
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="people-outline" size={64} color="#ccc" />
+              <Text style={styles.emptyText}>No salesmen found</Text>
+            </View>
+          )
         }
       />
     </View>
@@ -853,7 +858,15 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     paddingBottom: 100,
+  },
+  listContentEmpty: {
     flexGrow: 1,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
   },
   salesmanCard: {
     backgroundColor: '#fff',

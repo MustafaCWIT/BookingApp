@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -61,26 +61,30 @@ export default function StoresScreen() {
 
   const successAnimation = new Animated.Value(0);
 
-  // Filter stores
-  let filteredStores = stores;
+  // Filter stores - memoized
+  const filteredStores = useMemo(() => {
+    let result = stores;
 
-  if (filterType === 'default') {
-    filteredStores = filteredStores.filter(s => s.isDefault);
-  } else if (filterType === 'registered') {
-    filteredStores = filteredStores.filter(s => !s.isDefault);
-  }
+    if (filterType === 'default') {
+      result = result.filter(s => s.isDefault);
+    } else if (filterType === 'registered') {
+      result = result.filter(s => !s.isDefault);
+    }
 
-  if (searchQuery.trim()) {
-    const query = searchQuery.trim().toLowerCase();
-    filteredStores = filteredStores.filter(s =>
-      s.name.toLowerCase().includes(query) ||
-      s.address.toLowerCase().includes(query) ||
-      (s.registeredByName && s.registeredByName.toLowerCase().includes(query))
-    );
-  }
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toLowerCase();
+      result = result.filter(s =>
+        s.name.toLowerCase().includes(query) ||
+        s.address.toLowerCase().includes(query) ||
+        (s.registeredByName && s.registeredByName.toLowerCase().includes(query))
+      );
+    }
 
-  const defaultCount = stores.filter(s => s.isDefault).length;
-  const registeredCount = stores.filter(s => !s.isDefault).length;
+    return result;
+  }, [stores, filterType, searchQuery]);
+
+  const defaultCount = useMemo(() => stores.filter(s => s.isDefault).length, [stores]);
+  const registeredCount = useMemo(() => stores.filter(s => !s.isDefault).length, [stores]);
 
   const toggleStoreSelection = (storeId: string) => {
     setSelectedStores(prev => {
@@ -587,7 +591,7 @@ export default function StoresScreen() {
     }
   };
 
-  const renderStoreCard = ({ item }: { item: AdminStore }) => (
+  const renderStoreCard = useCallback(({ item }: { item: AdminStore }) => (
     <TouchableOpacity
       style={[styles.storeCard, isSelected(item.id) && styles.storeCardSelected]}
       onPress={() => {
@@ -668,7 +672,7 @@ export default function StoresScreen() {
         </View>
       </View>
     </TouchableOpacity>
-  );
+  ), [selectionMode, selectedStores]);
 
   // Render Add Store Form (full page like salesman register)
   if (showRegisterForm) {
@@ -1157,16 +1161,22 @@ export default function StoresScreen() {
         data={filteredStores}
         renderItem={renderStoreCard}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, filteredStores.length === 0 && styles.listContentEmpty]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={refreshData} colors={['#d32f2f']} />
+          <RefreshControl refreshing={loading && stores.length > 0} onRefresh={refreshData} colors={['#d32f2f']} />
         }
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="storefront-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyText}>No stores found</Text>
-          </View>
+          loadingStores ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="large" color="#d32f2f" />
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="storefront-outline" size={64} color="#ccc" />
+              <Text style={styles.emptyText}>No stores found</Text>
+            </View>
+          )
         }
       />
 
@@ -1304,7 +1314,15 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     paddingBottom: 100,
+  },
+  listContentEmpty: {
     flexGrow: 1,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
   },
   storeCard: {
     backgroundColor: '#fff',

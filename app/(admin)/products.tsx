@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -318,7 +318,7 @@ export default function ProductsScreen() {
     }
   };
 
-  const toggleProductSelection = (productId: string) => {
+  const toggleProductSelection = useCallback((productId: string) => {
     setSelectedProducts((prev: Set<string>) => {
       const newSet = new Set(prev);
       if (newSet.has(productId)) {
@@ -331,7 +331,7 @@ export default function ProductsScreen() {
       }
       return newSet;
     });
-  };
+  }, []);
 
   // Filter products using useMemo for performance and consistency
   const filteredProducts = useMemo(() => {
@@ -506,9 +506,9 @@ export default function ProductsScreen() {
     }
   };
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = useCallback((amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
-  };
+  }, []);
 
   const resetAddForm = () => {
     setNewProductName('');
@@ -569,7 +569,7 @@ export default function ProductsScreen() {
     }
   };
 
-  const toggleProductStatus = async (product: Product) => {
+  const toggleProductStatus = useCallback(async (product: Product) => {
     try {
       const newStatus = !product.isActive;
       const { error } = await supabase
@@ -590,9 +590,9 @@ export default function ProductsScreen() {
 
       Alert.alert('Error', 'Failed to update product status');
     }
-  };
+  }, []);
 
-  const renderProductCard = ({ item }: { item: Product }) => (
+  const renderProductCard = useCallback(({ item }: { item: Product }) => (
     <TouchableOpacity
       style={[
         styles.productCard,
@@ -679,7 +679,7 @@ export default function ProductsScreen() {
         </View>
       </View>
     </TouchableOpacity>
-  );
+  ), [selectionMode, selectedProducts, distributions, toggleProductSelection, toggleProductStatus, formatCurrency]);
 
   return (
     <View style={styles.container}>
@@ -806,18 +806,30 @@ export default function ProductsScreen() {
         data={filteredProducts}
         renderItem={renderProductCard}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.productsList}
+        contentContainerStyle={[styles.productsList, filteredProducts.length === 0 && styles.productsListEmpty]}
         showsVerticalScrollIndicator={false}
         extraData={selectedProducts}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={fetchProducts} colors={['#d32f2f']} />
+          <RefreshControl refreshing={loading && products.length > 0} onRefresh={fetchProducts} colors={['#d32f2f']} />
         }
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="cube-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyText}>No products found</Text>
-          </View>
+          (loading || contextLoadingProducts) && products.length === 0 ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="large" color="#d32f2f" />
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="cube-outline" size={64} color="#ccc" />
+              <Text style={styles.emptyText}>No products found</Text>
+            </View>
+          )
         }
+        // Performance optimizations
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        initialNumToRender={8}
+        updateCellsBatchingPeriod={50}
       />
 
       {/* Add Product Modal */}
@@ -1345,6 +1357,15 @@ const styles = StyleSheet.create({
   productsList: {
     padding: 16,
     paddingBottom: 100,
+  },
+  productsListEmpty: {
+    flexGrow: 1,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
   },
   productCard: {
     flexDirection: 'row',

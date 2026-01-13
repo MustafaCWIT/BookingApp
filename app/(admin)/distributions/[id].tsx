@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
     View,
     Text,
@@ -182,7 +182,7 @@ export default function DistributionDetailsScreen() {
     };
 
 
-    const filteredSalesmen = salesmen.filter(s => {
+    const filteredSalesmen = useMemo(() => salesmen.filter(s => {
         const isAssigned = users.some(u => u.userId === s.id);
         if (isAssigned) return false;
         if (!searchQuery.trim()) return true;
@@ -191,9 +191,9 @@ export default function DistributionDetailsScreen() {
             s.salesmanName.toLowerCase().includes(query) ||
             s.salesmanId.toLowerCase().includes(query)
         );
-    });
+    }), [salesmen, users, searchQuery]);
 
-    const filteredAvailableStores = stores.filter(s => {
+    const filteredAvailableStores = useMemo(() => stores.filter(s => {
         if (s.distributionId === id) return false;
         if (!searchQuery.trim()) return true;
         const query = searchQuery.trim().toLowerCase();
@@ -201,9 +201,9 @@ export default function DistributionDetailsScreen() {
             s.name.toLowerCase().includes(query) ||
             s.address.toLowerCase().includes(query)
         );
-    });
+    }), [stores, id, searchQuery]);
 
-    const filteredAvailableProducts = products.filter(p => {
+    const filteredAvailableProducts = useMemo(() => products.filter(p => {
         if (p.distributionId === id) return false;
         if (!searchQuery.trim()) return true;
         const query = searchQuery.trim().toLowerCase();
@@ -211,36 +211,36 @@ export default function DistributionDetailsScreen() {
             p.name.toLowerCase().includes(query) ||
             p.code.toLowerCase().includes(query)
         );
-    });
+    }), [products, id, searchQuery]);
 
-    const filteredAssignedUsers = users.filter(user => {
+    const filteredAssignedUsers = useMemo(() => users.filter(user => {
         if (!assignedSearchQuery.trim()) return true;
         const query = assignedSearchQuery.trim().toLowerCase();
         return (
             user.userName.toLowerCase().includes(query) ||
             (user.email && user.email.toLowerCase().includes(query))
         );
-    });
+    }), [users, assignedSearchQuery]);
 
-    const assignedStores = stores.filter(s => s.distributionId === id);
-    const filteredAssignedStores = assignedStores.filter(store => {
+    const assignedStores = useMemo(() => stores.filter(s => s.distributionId === id), [stores, id]);
+    const filteredAssignedStores = useMemo(() => assignedStores.filter(store => {
         if (!assignedSearchQuery.trim()) return true;
         const query = assignedSearchQuery.trim().toLowerCase();
         return (
             store.name.toLowerCase().includes(query) ||
             store.address.toLowerCase().includes(query)
         );
-    });
+    }), [assignedStores, assignedSearchQuery]);
 
-    const assignedProducts = products.filter(p => p.distributionId === id);
-    const filteredAssignedProducts = assignedProducts.filter(product => {
+    const assignedProducts = useMemo(() => products.filter(p => p.distributionId === id), [products, id]);
+    const filteredAssignedProducts = useMemo(() => assignedProducts.filter(product => {
         if (!assignedSearchQuery.trim()) return true;
         const query = assignedSearchQuery.trim().toLowerCase();
         return (
             product.name.toLowerCase().includes(query) ||
             product.code.toLowerCase().includes(query)
         );
-    });
+    }), [assignedProducts, assignedSearchQuery]);
 
     if (!distribution && !loading) {
         return (
@@ -255,7 +255,7 @@ export default function DistributionDetailsScreen() {
         );
     }
 
-    const renderUserItem = ({ item }: { item: DistributionUser }) => (
+    const renderUserItem = useCallback(({ item }: { item: DistributionUser }) => (
         <View style={styles.userCard}>
             <View style={styles.userInfo}>
                 <View style={[styles.avatar, { backgroundColor: '#e3f2fd' }]}>
@@ -276,9 +276,9 @@ export default function DistributionDetailsScreen() {
                 </TouchableOpacity>
             </View>
         </View>
-    );
+    ), []);
 
-    const renderStoreItem = ({ item }: { item: AdminStore }) => (
+    const renderStoreItem = useCallback(({ item }: { item: AdminStore }) => (
         <View style={styles.userCard}>
             <View style={styles.userInfo}>
                 <View style={[styles.avatar, { backgroundColor: '#f3e5f5' }]}>
@@ -299,9 +299,9 @@ export default function DistributionDetailsScreen() {
                 </TouchableOpacity>
             </View>
         </View>
-    );
+    ), []);
 
-    const renderProductItem = ({ item }: { item: any }) => (
+    const renderProductItem = useCallback(({ item }: { item: any }) => (
         <View style={styles.userCard}>
             <View style={styles.userInfo}>
                 <View style={[styles.avatar, { backgroundColor: '#e8f5e9' }]}>
@@ -322,7 +322,7 @@ export default function DistributionDetailsScreen() {
                 </TouchableOpacity>
             </View>
         </View>
-    );
+    ), []);
 
     return (
         <View style={styles.container}>

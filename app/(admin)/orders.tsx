@@ -11,6 +11,7 @@ import {
   Modal,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -414,16 +415,22 @@ export default function OrdersScreen() {
         data={filteredOrders}
         renderItem={renderOrderCard}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.ordersList}
+        contentContainerStyle={[styles.ordersList, filteredOrders.length === 0 && styles.ordersListEmpty]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={refreshData} colors={['#d32f2f']} />
+          <RefreshControl refreshing={loading && orders.length > 0} onRefresh={refreshData} colors={['#d32f2f']} />
         }
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="receipt-outline" size={64} color="#ccc" />
-            <Text style={styles.emptyText}>No orders found</Text>
-          </View>
+          loadingOrders ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="large" color="#d32f2f" />
+            </View>
+          ) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="receipt-outline" size={64} color="#ccc" />
+              <Text style={styles.emptyText}>No orders found</Text>
+            </View>
+          )
         }
         // Performance optimizations
         removeClippedSubviews={true}
@@ -1137,7 +1144,15 @@ const styles = StyleSheet.create({
   ordersList: {
     padding: 16,
     paddingBottom: 100,
+  },
+  ordersListEmpty: {
     flexGrow: 1,
+  },
+  loadingState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
   },
   orderCard: {
     backgroundColor: '#fff',

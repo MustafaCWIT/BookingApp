@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
     View,
     Text,
@@ -45,15 +45,14 @@ export default function DistributionsScreen() {
 
     const [deletingId, setDeletingId] = useState<string | null>(null);
 
-    const filteredDistributions = searchQuery.trim()
-        ? distributions.filter(d => {
-            const query = searchQuery.trim().toLowerCase();
-            return (
-                d.name.toLowerCase().includes(query) ||
-                d.code.toLowerCase().includes(query)
-            );
-        })
-        : distributions;
+    const filteredDistributions = useMemo(() => {
+        if (!searchQuery.trim()) return distributions;
+        const query = searchQuery.trim().toLowerCase();
+        return distributions.filter(d =>
+            d.name.toLowerCase().includes(query) ||
+            d.code.toLowerCase().includes(query)
+        );
+    }, [distributions, searchQuery]);
 
     const resetForm = () => {
         setName('');
@@ -218,7 +217,7 @@ export default function DistributionsScreen() {
         );
     };
 
-    const renderDistributionCard = ({ item }: { item: AdminDistribution }) => (
+    const renderDistributionCard = useCallback(({ item }: { item: AdminDistribution }) => (
         <TouchableOpacity
             style={styles.card}
             activeOpacity={0.9}
@@ -293,7 +292,7 @@ export default function DistributionsScreen() {
                 </View>
             </View>
         </TouchableOpacity>
-    );
+    ), [deletingId]);
 
     return (
         <View style={styles.container}>
@@ -347,15 +346,21 @@ export default function DistributionsScreen() {
                 data={filteredDistributions}
                 renderItem={renderDistributionCard}
                 keyExtractor={item => item.id}
-                contentContainerStyle={styles.listContent}
+                contentContainerStyle={[styles.listContent, filteredDistributions.length === 0 && styles.listContentEmpty]}
                 refreshControl={
-                    <RefreshControl refreshing={loading} onRefresh={refreshData} colors={['#d32f2f']} />
+                    <RefreshControl refreshing={loading && distributions.length > 0} onRefresh={refreshData} colors={['#d32f2f']} />
                 }
                 ListEmptyComponent={
-                    <View style={styles.emptyState}>
-                        <Ionicons name="business-outline" size={64} color="#ccc" />
-                        <Text style={styles.emptyText}>No distributions found</Text>
-                    </View>
+                    loadingDistributions ? (
+                        <View style={styles.loadingState}>
+                            <ActivityIndicator size="large" color="#d32f2f" />
+                        </View>
+                    ) : (
+                        <View style={styles.emptyState}>
+                            <Ionicons name="business-outline" size={64} color="#ccc" />
+                            <Text style={styles.emptyText}>No distributions found</Text>
+                        </View>
+                    )
                 }
             />
 
@@ -500,6 +505,9 @@ const styles = StyleSheet.create({
         paddingTop: 0,
         paddingBottom: 80,
     },
+    listContentEmpty: {
+        flexGrow: 1,
+    },
     card: {
         backgroundColor: '#fff',
         borderRadius: 16,
@@ -606,7 +614,14 @@ const styles = StyleSheet.create({
         backgroundColor: '#ffebee',
         maxWidth: 80,
     },
+    loadingState: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+    },
     emptyState: {
+        flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
         paddingVertical: 60,

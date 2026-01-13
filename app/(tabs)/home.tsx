@@ -37,12 +37,34 @@ const { width } = Dimensions.get('window');
 // Store interface is imported from StoresContext
 // Products are fetched from ProductsContext
 
+// Default status config for unknown statuses
+const defaultStatusConfig = { color: '#757575', bg: '#f5f5f5', icon: 'ellipse-outline', label: 'Unknown' };
+
 const statusConfig: Record<string, { color: string; bg: string; icon: string; label: string }> = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
   pending: { color: '#2196f3', bg: '#e3f2fd', icon: 'time', label: 'Pending' },
   approved: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-circle', label: 'Approved' },
   rejected: { color: '#f44336', bg: '#ffebee', icon: 'close-circle', label: 'Rejected' },
   exported: { color: '#9c27b0', bg: '#f3e5f5', icon: 'file-tray-full', label: 'Exported' },
+  processing: { color: '#00bcd4', bg: '#e0f7fa', icon: 'sync', label: 'Processing' },
+  shipped: { color: '#3f51b5', bg: '#e8eaf6', icon: 'airplane', label: 'Shipped' },
+  delivered: { color: '#009688', bg: '#e0f2f1', icon: 'checkmark-done-circle', label: 'Delivered' },
+  cancelled: { color: '#795548', bg: '#efebe9', icon: 'ban', label: 'Cancelled' },
+  on_hold: { color: '#607d8b', bg: '#eceff1', icon: 'pause-circle', label: 'On Hold' },
+  returned: { color: '#e91e63', bg: '#fce4ec', icon: 'return-down-back', label: 'Returned' },
+  refunded: { color: '#673ab7', bg: '#ede7f6', icon: 'cash', label: 'Refunded' },
+  completed: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-done', label: 'Completed' },
+  failed: { color: '#f44336', bg: '#ffebee', icon: 'alert-circle', label: 'Failed' },
+  confirmed: { color: '#8bc34a', bg: '#f1f8e9', icon: 'checkmark-circle-outline', label: 'Confirmed' },
+};
+
+// Helper function to get status config with fallback
+const getStatusConfig = (status: string) => {
+  if (status && statusConfig[status]) {
+    return statusConfig[status];
+  }
+  // Return default with the actual status as label if it exists
+  return { ...defaultStatusConfig, label: status || 'Unknown' };
 };
 
 export default function HomeScreen() {
@@ -458,7 +480,7 @@ export default function HomeScreen() {
 
 
   const renderOrderCard = ({ item }: { item: Order & { itemsCount: number; numericId: number } }) => {
-    const config = statusConfig[item.status] || { color: '#666', bg: '#f5f5f5', icon: 'help-circle', label: item.status || 'Unknown' };
+    const config = getStatusConfig(item.status);
     // Find store to get image
     const store = stores.find(s => s.name === item.storeName && s.address === item.storeAddress);
     // Find distribution name
@@ -773,11 +795,16 @@ export default function HomeScreen() {
                       </View>
                       <View style={styles.modalRow}>
                         <Text style={styles.modalLabel}>Status:</Text>
-                        <View style={[styles.statusBadge, { backgroundColor: (statusConfig[selectedOrder.status] || { bg: '#f5f5f5' }).bg }]}>
-                          <Text style={[styles.statusText, { color: (statusConfig[selectedOrder.status] || { color: '#666' }).color }]}>
-                            {(statusConfig[selectedOrder.status] || { label: selectedOrder.status || 'Unknown' }).label}
-                          </Text>
-                        </View>
+                        {(() => {
+                          const config = getStatusConfig(selectedOrder.status);
+                          return (
+                            <View style={[styles.statusBadge, { backgroundColor: config.bg }]}>
+                              <Text style={[styles.statusText, { color: config.color }]}>
+                                {config.label}
+                              </Text>
+                            </View>
+                          );
+                        })()}
                       </View>
                     </View>
 

@@ -24,7 +24,6 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import Papa from 'papaparse';
 import { supabase } from '../../../lib/supabase';
-import { LoadingOverlay } from '../../../components/LoadingOverlay';
 
 export default function DistributionsScreen() {
     const insets = useSafeAreaInsets();
@@ -299,7 +298,6 @@ export default function DistributionsScreen() {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-            <LoadingOverlay visible={loadingDistributions || isSubmitting || isImporting} />
 
             <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
                 <View style={styles.headerRow}>

@@ -16,7 +16,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, DistributionUser, AdminSalesman, AdminStore } from '../../../contexts/AdminContext';
-import { LoadingOverlay } from '../../../components/LoadingOverlay';
 
 export default function DistributionDetailsScreen() {
     const { id } = useLocalSearchParams();
@@ -328,7 +327,6 @@ export default function DistributionDetailsScreen() {
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-            <LoadingOverlay visible={loading || !!addingUserId || !!addingStoreId || !!addingProductId} />
 
             <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
                 <View style={styles.headerRow}>

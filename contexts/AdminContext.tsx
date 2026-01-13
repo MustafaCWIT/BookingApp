@@ -38,6 +38,7 @@ export interface AdminOrder {
   items: AdminOrderItem[];
   totalAmount: number;
   status: OrderStatus;
+  deliveryStatus: string | null;
   locationVerified: boolean;
   distributionId: string | null;
   createdAt: string;
@@ -376,30 +377,45 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
 
   async function fetchOrders() {
     setLoadingOrders(true);
-   
+
     try {
+      // Fetch all orders with pagination to avoid Supabase 1000 row limit
+      let allData: any[] = [];
+      let from = 0;
+      const pageSize = 1000;
+      let hasMore = true;
 
-      const { data, error } = await supabase
-        .from('orders')
-        .select(`
-          *,
-          users!orders_user_id_fkey (salesman_id, salesman_name),
-          stores (distribution_id),
-          order_items (
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from('orders')
+          .select(`
             *,
-            products (name, product_code, price)
-          )
-        `)
-        .order('created_at', { ascending: false });
+            users!orders_user_id_fkey (salesman_id, salesman_name),
+            stores (distribution_id),
+            order_items (
+              *,
+              products (name, product_code, price)
+            )
+          `)
+          .order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1);
 
-      if (error) {
+        if (error) {
+          return;
+        }
 
-        return;
+        if (data && data.length > 0) {
+          allData = [...allData, ...data];
+          from += pageSize;
+          hasMore = data.length === pageSize;
+        } else {
+          hasMore = false;
+        }
       }
 
-      const mappedOrders: AdminOrder[] = (data || []).map((order: any, index: number) => ({
+      const mappedOrders: AdminOrder[] = allData.map((order: any, index: number) => ({
         id: order.id,
-        orderNumber: (data.length - index).toString(),
+        orderNumber: (allData.length - index).toString(),
         userId: order.user_id,
         salesmanId: order.users?.salesman_id || 'Unknown',
         salesmanName: order.users?.salesman_name || 'Unknown',
@@ -408,6 +424,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         storeAddress: order.store_address,
         totalAmount: order.total_amount,
         status: order.status,
+        deliveryStatus: order.delivery_status || null,
         locationVerified: order.location_verified ?? true,
         distributionId: order.stores?.distribution_id || null,
         createdAt: order.created_at,
@@ -434,7 +451,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
       setOrders(mappedOrders);
     } finally {
       setLoadingOrders(false);
-   
+
     }
   };
 
@@ -907,6 +924,7 @@ export const AdminProvider = ({ children }: { children: ReactNode }) => {
         storeAddress: order.store_address,
         totalAmount: order.total_amount,
         status: order.status,
+        deliveryStatus: order.delivery_status || null,
         locationVerified: order.location_verified,
         distributionId: null, // Admin created orders might not have store info yet in this simplified flow
         createdAt: order.created_at,

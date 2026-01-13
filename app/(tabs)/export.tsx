@@ -258,12 +258,34 @@ const ExportScreen = () => {
     }
   };
 
+  // Default status config for unknown statuses
+  const defaultStatusConfig = { color: '#757575', bg: '#f5f5f5', label: 'Unknown' };
+
   const statusConfig: Record<string, { color: string; bg: string; label: string }> = {
     draft: { color: '#ff9800', bg: '#fff3e0', label: 'Draft' },
     pending: { color: '#2196f3', bg: '#e3f2fd', label: 'Pending' },
     approved: { color: '#4caf50', bg: '#e8f5e9', label: 'Approved' },
     rejected: { color: '#f44336', bg: '#ffebee', label: 'Rejected' },
     exported: { color: '#9c27b0', bg: '#f3e5f5', label: 'Exported' },
+    processing: { color: '#00bcd4', bg: '#e0f7fa', label: 'Processing' },
+    shipped: { color: '#3f51b5', bg: '#e8eaf6', label: 'Shipped' },
+    delivered: { color: '#009688', bg: '#e0f2f1', label: 'Delivered' },
+    cancelled: { color: '#795548', bg: '#efebe9', label: 'Cancelled' },
+    on_hold: { color: '#607d8b', bg: '#eceff1', label: 'On Hold' },
+    returned: { color: '#e91e63', bg: '#fce4ec', label: 'Returned' },
+    refunded: { color: '#673ab7', bg: '#ede7f6', label: 'Refunded' },
+    completed: { color: '#4caf50', bg: '#e8f5e9', label: 'Completed' },
+    failed: { color: '#f44336', bg: '#ffebee', label: 'Failed' },
+    confirmed: { color: '#8bc34a', bg: '#f1f8e9', label: 'Confirmed' },
+  };
+
+  // Helper function to get status config with fallback
+  const getStatusConfig = (status: string) => {
+    if (status && statusConfig[status]) {
+      return statusConfig[status];
+    }
+    // Return default with the actual status as label if it exists
+    return { ...defaultStatusConfig, label: status || 'Unknown' };
   };
 
   const renderStatCard = (icon: string, label: string, value: string | number, color: string) => (
@@ -277,7 +299,7 @@ const ExportScreen = () => {
   );
 
   const renderOrderCard = ({ item }: { item: Order }) => {
-    const config = statusConfig[item.status] || { color: '#666', bg: '#f5f5f5', label: item.status || 'Unknown' };
+    const config = getStatusConfig(item.status);
     const isExpanded = expandedOrder === item.id;
 
     return (
@@ -452,7 +474,7 @@ const ExportScreen = () => {
         {exportSuccess && (
           <View style={styles.successBanner}>
             <Ionicons name="checkmark-circle" size={20} color="#4caf50" />
-            <Text style={styles.successText}>Orders exported and cleared!</Text>
+            <Text style={styles.successText}>Orders exported successfully!</Text>
           </View>
         )}
 

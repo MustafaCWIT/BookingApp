@@ -22,7 +22,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin } from '../../contexts/AdminContext';
 import { supabase } from '../../lib/supabase';
-import { LoadingOverlay } from '../../components/LoadingOverlay';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import Papa from 'papaparse';
@@ -103,12 +102,44 @@ export default function ProductsScreen() {
   // Get unique categories from existing products + default categories
   const existingCategories = [...new Set(products.map(p => p.category).filter(Boolean))];
   const allCategories = [...new Set([...DEFAULT_CATEGORIES, ...existingCategories])].sort();
-  const categories = ['all', ...new Set(products.map(p => p.category).filter(Boolean))];
+
+  // Build dynamic category tabs with counts - only show categories that have products
+  const categoryTabs = useMemo(() => {
+    // Get products filtered by distribution first (if a distribution filter is active)
+    const distributionFilteredProducts = filterDistributionId !== 'all'
+      ? products.filter(p => p.distributionId === filterDistributionId)
+      : products;
+
+    // Get unique categories from the filtered products
+    const uniqueCategories = [...new Set(distributionFilteredProducts.map(p => p.category).filter(Boolean))].sort();
+
+    // Build tabs with counts
+    const tabs = [
+      { key: 'all', label: 'All', count: distributionFilteredProducts.length },
+      ...uniqueCategories.map(category => ({
+        key: category,
+        label: category,
+        count: distributionFilteredProducts.filter(p => p.category === category).length,
+      })),
+    ];
+
+    return tabs;
+  }, [products, filterDistributionId]);
 
   // Filter categories for dropdown
   const filteredCategories = categorySearchQuery.trim()
     ? allCategories.filter(c => c.toLowerCase().includes(categorySearchQuery.toLowerCase()))
     : allCategories;
+
+  // Reset selected category if it no longer exists in the filtered tabs
+  useEffect(() => {
+    if (selectedCategory !== 'all') {
+      const categoryExists = categoryTabs.some(tab => tab.key === selectedCategory);
+      if (!categoryExists) {
+        setSelectedCategory('all');
+      }
+    }
+  }, [categoryTabs, selectedCategory]);
 
   useEffect(() => {
     fetchProducts();
@@ -237,18 +268,35 @@ export default function ProductsScreen() {
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false });
 
-      if (error) {
+      // Fetch all products with pagination to avoid Supabase 1000 row limit
+      let allData: any[] = [];
+      let from = 0;
+      const pageSize = 1000;
+      let hasMore = true;
 
-        return;
+      while (hasMore) {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1);
+
+        if (error) {
+          return;
+        }
+
+        if (data && data.length > 0) {
+          allData = [...allData, ...data];
+          from += pageSize;
+          hasMore = data.length === pageSize;
+        } else {
+          hasMore = false;
+        }
       }
 
-      if (data) {
-        const mappedProducts: Product[] = data.map((product: any) => ({
+      if (allData.length > 0) {
+        const mappedProducts: Product[] = allData.map((product: any) => ({
           id: product.id,
           name: product.name,
           productCode: product.product_code,
@@ -636,7 +684,6 @@ export default function ProductsScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={contextLoadingProducts} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
@@ -732,18 +779,23 @@ export default function ProductsScreen() {
       <View style={styles.categoryWrapper}>
         <FlatList
           horizontal
-          data={categories}
+          data={categoryTabs}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.categoryContainer}
-          keyExtractor={(item) => item}
+          keyExtractor={(item) => item.key}
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={[styles.categoryTab, selectedCategory === item && styles.categoryTabActive]}
-              onPress={() => setSelectedCategory(item)}
+              style={[styles.categoryTab, selectedCategory === item.key && styles.categoryTabActive]}
+              onPress={() => setSelectedCategory(item.key)}
             >
-              <Text style={[styles.categoryText, selectedCategory === item && styles.categoryTextActive]}>
-                {item === 'all' ? 'All' : item}
+              <Text style={[styles.categoryText, selectedCategory === item.key && styles.categoryTextActive]}>
+                {item.label}
               </Text>
+              <View style={[styles.categoryBadge, selectedCategory === item.key && styles.categoryBadgeActive]}>
+                <Text style={[styles.categoryBadgeText, selectedCategory === item.key && styles.categoryBadgeTextActive]}>
+                  {item.count}
+                </Text>
+              </View>
             </TouchableOpacity>
           )}
         />
@@ -1238,32 +1290,56 @@ const styles = StyleSheet.create({
     color: '#1a1a2e',
   },
   categoryWrapper: {
-    marginTop: 7,
+    backgroundColor: '#f5f7fa',
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8ecf4',
   },
   categoryContainer: {
     paddingHorizontal: 16,
     gap: 8,
   },
   categoryTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     borderRadius: 20,
     backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#e8ecf4',
+    gap: 6,
   },
   categoryTabActive: {
     backgroundColor: '#d32f2f',
+    borderColor: '#d32f2f',
   },
   categoryText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#666',
+    color: '#555',
   },
   categoryTextActive: {
+    color: '#fff',
+  },
+  categoryBadge: {
+    backgroundColor: '#e8ecf4',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    minWidth: 24,
+    alignItems: 'center',
+  },
+  categoryBadgeActive: {
+    backgroundColor: 'rgba(255,255,255,0.25)',
+  },
+  categoryBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#666',
+  },
+  categoryBadgeTextActive: {
     color: '#fff',
   },
   productsList: {

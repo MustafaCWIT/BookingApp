@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback, memo } from 'react';
 import {
   View,
   Text,
@@ -16,7 +16,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, AdminOrder, OrderStatus } from '../../contexts/AdminContext';
-import { LoadingOverlay } from '../../components/LoadingOverlay';
+
+// Default status config for unknown statuses
+const defaultStatusConfig = { color: '#757575', bg: '#f5f5f5', icon: 'ellipse-outline', label: 'Unknown' };
 
 const statusConfig: Record<string, { color: string; bg: string; icon: string; label: string }> = {
   draft: { color: '#ff9800', bg: '#fff3e0', icon: 'document-text', label: 'Draft' },
@@ -24,13 +26,55 @@ const statusConfig: Record<string, { color: string; bg: string; icon: string; la
   approved: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-circle', label: 'Approved' },
   rejected: { color: '#f44336', bg: '#ffebee', icon: 'close-circle', label: 'Rejected' },
   exported: { color: '#9c27b0', bg: '#f3e5f5', icon: 'file-tray-full', label: 'Exported' },
+  processing: { color: '#00bcd4', bg: '#e0f7fa', icon: 'sync', label: 'Processing' },
+  shipped: { color: '#3f51b5', bg: '#e8eaf6', icon: 'airplane', label: 'Shipped' },
+  delivered: { color: '#009688', bg: '#e0f2f1', icon: 'checkmark-done-circle', label: 'Delivered' },
+  cancelled: { color: '#795548', bg: '#efebe9', icon: 'ban', label: 'Cancelled' },
+  on_hold: { color: '#607d8b', bg: '#eceff1', icon: 'pause-circle', label: 'On Hold' },
+  returned: { color: '#e91e63', bg: '#fce4ec', icon: 'return-down-back', label: 'Returned' },
+  refunded: { color: '#673ab7', bg: '#ede7f6', icon: 'cash', label: 'Refunded' },
+  completed: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-done', label: 'Completed' },
+  failed: { color: '#f44336', bg: '#ffebee', icon: 'alert-circle', label: 'Failed' },
+  confirmed: { color: '#8bc34a', bg: '#f1f8e9', icon: 'checkmark-circle-outline', label: 'Confirmed' },
+};
+
+// Helper function to get status config with fallback
+const getStatusConfig = (status: string) => {
+  if (status && statusConfig[status]) {
+    return statusConfig[status];
+  }
+  // Return default with the actual status as label if it exists
+  return { ...defaultStatusConfig, label: status || 'Unknown' };
+};
+
+// Delivery status configuration
+const defaultDeliveryConfig = { color: '#757575', bg: '#f5f5f5', icon: 'cube-outline', label: 'Unknown' };
+
+const deliveryStatusConfig: Record<string, { color: string; bg: string; icon: string; label: string }> = {
+  pending: { color: '#ff9800', bg: '#fff3e0', icon: 'hourglass-outline', label: 'Pending' },
+  
+  out_for_delivery: { color: '#ff5722', bg: '#fbe9e7', icon: 'bicycle-outline', label: 'Out for Delivery' },
+  delivered: { color: '#4caf50', bg: '#e8f5e9', icon: 'checkmark-done-circle', label: 'Delivered' },
+  failed: { color: '#f44336', bg: '#ffebee', icon: 'close-circle-outline', label: 'Failed' },
+  returned: { color: '#e91e63', bg: '#fce4ec', icon: 'return-down-back', label: 'Returned' },
+
+};
+
+// Helper function to get delivery status config with fallback
+const getDeliveryStatusConfig = (status: string | null) => {
+  if (status && deliveryStatusConfig[status]) {
+    return deliveryStatusConfig[status];
+  }
+  if (!status) return null;
+  // Return default with the actual status as label if it exists
+  return { ...defaultDeliveryConfig, label: status };
 };
 
 export default function OrdersScreen() {
   const insets = useSafeAreaInsets();
-  const { orders, salesmen, distributions, loading, loadingOrders, refreshData, approveOrder, rejectOrder, getOrdersByStatus } = useAdmin();
+  const { orders, salesmen, distributions, loading, loadingOrders, refreshData, approveOrder, rejectOrder, stats } = useAdmin();
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<OrderStatus | 'all'>('all');
+  const [activeTab, setActiveTab] = useState<string>('all');
   const [selectedSalesman, setSelectedSalesman] = useState<string | 'all'>('all');
   const [viewModalVisible, setViewModalVisible] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
@@ -38,6 +82,8 @@ export default function OrdersScreen() {
   const [salesmanSearchQuery, setSalesmanSearchQuery] = useState('');
   const [filterDistributionId, setFilterDistributionId] = useState<string>('all');
   const [distFilterModalVisible, setDistFilterModalVisible] = useState(false);
+  const [filterDeliveryStatus, setFilterDeliveryStatus] = useState<string>('all');
+  const [deliveryFilterModalVisible, setDeliveryFilterModalVisible] = useState(false);
 
   // Get selected salesman name for display
   const getSelectedSalesmanName = () => {
@@ -46,95 +92,100 @@ export default function OrdersScreen() {
     return salesman ? salesman.salesmanName : 'All Salesmen';
   };
 
-  // Filter salesmen by search query
-  const filteredSalesmen = salesmanSearchQuery.trim()
-    ? salesmen.filter(s =>
-      s.salesmanName.toLowerCase().includes(salesmanSearchQuery.toLowerCase()) ||
-      s.salesmanId.toLowerCase().includes(salesmanSearchQuery.toLowerCase())
-    )
-    : salesmen;
+  // Filter salesmen by search query - memoized
+  const filteredSalesmen = useMemo(() => {
+    if (!salesmanSearchQuery.trim()) return salesmen;
+    const query = salesmanSearchQuery.toLowerCase();
+    return salesmen.filter(s =>
+      s.salesmanName.toLowerCase().includes(query) ||
+      s.salesmanId.toLowerCase().includes(query)
+    );
+  }, [salesmen, salesmanSearchQuery]);
 
-  const formatCurrency = (amount: number) => {
+  const formatCurrency = useCallback((amount: number) => {
     return `Rs ${amount.toLocaleString()}`;
-  };
+  }, []);
 
-  const handleApprove = async (orderId: string) => {
-    Alert.alert(
-      'Approve Order',
-      'Are you sure you want to approve this order?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Approve',
-          onPress: async () => {
-            try {
-              await approveOrder(orderId);
-              Alert.alert('Success', 'Order approved successfully!');
-            } catch (error) {
-              Alert.alert('Error', 'Failed to approve order');
-            }
-          },
-        },
-      ]
-    );
-  };
+  const handleApprove = useCallback(async (orderId: string) => {
+    try {
+      await approveOrder(orderId);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to approve order');
+    }
+  }, [approveOrder]);
 
-  const handleReject = async (orderId: string) => {
-    Alert.alert(
-      'Reject Order',
-      'Are you sure you want to reject this order?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await rejectOrder(orderId);
-              Alert.alert('Success', 'Order rejected');
-            } catch (error) {
-              Alert.alert('Error', 'Failed to reject order');
-            }
-          },
-        },
-      ]
-    );
-  };
+  const handleReject = useCallback(async (orderId: string) => {
+    try {
+      await rejectOrder(orderId);
+    } catch (error) {
+      Alert.alert('Error', 'Failed to reject order');
+    }
+  }, [rejectOrder]);
 
-  // Filter orders
-  let filteredOrders = getOrdersByStatus(activeTab);
+  // Memoized filtered orders
+  const filteredOrders = useMemo(() => {
+    let result = activeTab === 'all'
+      ? orders
+      : orders.filter(o => o.status === activeTab);
 
-  // Filter by salesman
-  if (selectedSalesman !== 'all') {
-    filteredOrders = filteredOrders.filter(o => o.salesmanId === selectedSalesman);
-  }
+    // Filter by salesman
+    if (selectedSalesman !== 'all') {
+      result = result.filter(o => o.salesmanId === selectedSalesman);
+    }
 
-  // Filter by distribution
-  if (filterDistributionId !== 'all') {
-    filteredOrders = filteredOrders.filter(o => o.distributionId === filterDistributionId);
-  }
+    // Filter by distribution
+    if (filterDistributionId !== 'all') {
+      result = result.filter(o => o.distributionId === filterDistributionId);
+    }
 
-  // Filter by search query
-  if (searchQuery.trim()) {
-    const query = searchQuery.trim().toLowerCase();
-    filteredOrders = filteredOrders.filter(o =>
-      o.storeName.toLowerCase().includes(query) ||
-      o.salesmanName.toLowerCase().includes(query) ||
-      o.orderNumber.toLowerCase().includes(query)
-    );
-  }
+    // Filter by delivery status
+    if (filterDeliveryStatus !== 'all') {
+      result = result.filter(o => o.deliveryStatus === filterDeliveryStatus);
+    }
 
-  const tabs = [
-    { key: 'all', label: 'All', count: orders.length },
-    { key: 'pending', label: 'Pending', count: orders.filter(o => o.status === 'pending').length },
-    { key: 'approved', label: 'Approved', count: orders.filter(o => o.status === 'approved').length },
-    { key: 'rejected', label: 'Rejected', count: orders.filter(o => o.status === 'rejected').length },
-    // @ts-expect-error: TypeScript may not recognize 'exported' as a valid value of OrderStatus, but it exists in our data
-    { key: 'exported', label: 'Exported', count: orders.filter(o => o.status === 'exported').length },
+    // Filter by search query
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toLowerCase();
+      result = result.filter(o =>
+        o.storeName.toLowerCase().includes(query) ||
+        o.salesmanName.toLowerCase().includes(query) ||
+        o.orderNumber.toLowerCase().includes(query)
+      );
+    }
+
+    return result;
+  }, [orders, activeTab, selectedSalesman, filterDistributionId, filterDeliveryStatus, searchQuery]);
+
+  // Map status to stats property names for actual database counts
+  const statsCountMap: Record<string, number> = useMemo(() => ({
+    pending: stats.pendingOrders,
+    approved: stats.approvedOrders,
+    rejected: stats.rejectedOrders,
+  }), [stats.pendingOrders, stats.approvedOrders, stats.rejectedOrders]);
+
+  // All possible status tabs with their order
+  const allStatusTabs = [
+    'pending', 'approved', 'rejected', 'exported', 'processing',
+    'shipped', 'delivered', 'completed', 'confirmed', 'cancelled',
+    'on_hold', 'returned', 'refunded', 'failed', 'draft'
   ];
 
-  const renderOrderCard = ({ item }: { item: AdminOrder }) => {
-    const config = statusConfig[item.status as keyof typeof statusConfig] || { color: '#666', bg: '#f5f5f5', icon: 'help-circle', label: item.status || 'Unknown' };
+  // Build tabs dynamically - memoized
+  const tabs = useMemo(() => [
+    { key: 'all', label: 'All', count: stats.totalOrders },
+    ...allStatusTabs
+      .map(status => ({
+        key: status,
+        label: getStatusConfig(status).label,
+        // Use actual stats count if available, otherwise count from loaded orders
+        count: statsCountMap[status] ?? orders.filter(o => o.status === status).length,
+      }))
+      .filter(tab => tab.count > 0), // Only show tabs with orders
+  ], [stats.totalOrders, statsCountMap, orders]);
+
+  const renderOrderCard = useCallback(({ item }: { item: AdminOrder }) => {
+    const config = getStatusConfig(item.status);
+    const deliveryConfig = getDeliveryStatusConfig(item.deliveryStatus);
 
     return (
       <TouchableOpacity
@@ -197,7 +248,15 @@ export default function OrdersScreen() {
         )}
 
         <View style={styles.orderFooter}>
-          <Text style={styles.totalAmount}>{formatCurrency(item.totalAmount)}</Text>
+          <View style={styles.footerLeft}>
+            <Text style={styles.totalAmount}>{formatCurrency(item.totalAmount)}</Text>
+            {deliveryConfig && (
+              <View style={[styles.deliveryBadge, { backgroundColor: deliveryConfig.bg }]}>
+                <Ionicons name={deliveryConfig.icon as any} size={12} color={deliveryConfig.color} />
+                <Text style={[styles.deliveryText, { color: deliveryConfig.color }]}>{deliveryConfig.label}</Text>
+              </View>
+            )}
+          </View>
           {item.status === 'pending' && (
             <View style={styles.actionBtns}>
               <TouchableOpacity
@@ -217,22 +276,21 @@ export default function OrdersScreen() {
         </View>
       </TouchableOpacity>
     );
-  };
+  }, [distributions, formatCurrency, handleApprove, handleReject]);
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={!loading && loadingOrders} />
 
       {/* Header */}
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>Orders</Text>
-          <Text style={styles.headerSubtitle}>{orders.length} Total Orders</Text>
+          <Text style={styles.headerSubtitle}>{stats.totalOrders} Total Orders</Text>
         </View>
       </LinearGradient>
 
-      {/* Tabs */}
+      {/* Order Status Tabs */}
       <View style={styles.tabsWrapper}>
         <FlatList
           horizontal
@@ -287,18 +345,44 @@ export default function OrdersScreen() {
               color={filterDistributionId !== 'all' ? '#fff' : '#d32f2f'}
             />
           </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.distFilterBtn, filterDeliveryStatus !== 'all' && styles.distFilterBtnActive]}
+            onPress={() => setDeliveryFilterModalVisible(true)}
+          >
+            <Ionicons
+              name="car"
+              size={20}
+              color={filterDeliveryStatus !== 'all' ? '#fff' : '#d32f2f'}
+            />
+          </TouchableOpacity>
         </View>
 
-        {filterDistributionId !== 'all' && (
-          <View style={styles.activeFilterContainer}>
-            <Text style={styles.activeFilterText}>
-              Distribution: <Text style={styles.activeFilterName}>
-                {distributions.find((d: any) => d.id === filterDistributionId)?.name || 'Unknown'}
-              </Text>
-            </Text>
-            <TouchableOpacity onPress={() => setFilterDistributionId('all')}>
-              <Ionicons name="close-circle" size={16} color="#d32f2f" />
-            </TouchableOpacity>
+        {(filterDistributionId !== 'all' || filterDeliveryStatus !== 'all') && (
+          <View style={styles.activeFiltersRow}>
+            {filterDistributionId !== 'all' && (
+              <View style={styles.activeFilterContainer}>
+                <Text style={styles.activeFilterText}>
+                  Distribution: <Text style={styles.activeFilterName}>
+                    {distributions.find((d: any) => d.id === filterDistributionId)?.name || 'Unknown'}
+                  </Text>
+                </Text>
+                <TouchableOpacity onPress={() => setFilterDistributionId('all')}>
+                  <Ionicons name="close-circle" size={16} color="#d32f2f" />
+                </TouchableOpacity>
+              </View>
+            )}
+            {filterDeliveryStatus !== 'all' && (
+              <View style={styles.activeFilterContainer}>
+                <Text style={styles.activeFilterText}>
+                  Delivery: <Text style={styles.activeFilterName}>
+                    {getDeliveryStatusConfig(filterDeliveryStatus)?.label || filterDeliveryStatus}
+                  </Text>
+                </Text>
+                <TouchableOpacity onPress={() => setFilterDeliveryStatus('all')}>
+                  <Ionicons name="close-circle" size={16} color="#d32f2f" />
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -341,6 +425,17 @@ export default function OrdersScreen() {
             <Text style={styles.emptyText}>No orders found</Text>
           </View>
         }
+        // Performance optimizations
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        windowSize={5}
+        initialNumToRender={8}
+        updateCellsBatchingPeriod={50}
+        getItemLayout={(data, index) => ({
+          length: 200,
+          offset: 200 * index,
+          index,
+        })}
       />
 
       {/* View Order Modal */}
@@ -403,12 +498,34 @@ export default function OrdersScreen() {
                     </View>
                     <View style={styles.modalRow}>
                       <Text style={styles.modalLabel}>Status:</Text>
-                      <View style={[styles.statusBadge, { backgroundColor: (statusConfig[selectedOrder.status] || { bg: '#f5f5f5' }).bg }]}>
-                        <Text style={[styles.statusText, { color: (statusConfig[selectedOrder.status] || { color: '#666' }).color }]}>
-                          {(statusConfig[selectedOrder.status] || { label: selectedOrder.status || 'Unknown' }).label}
-                        </Text>
-                      </View>
+                      {(() => {
+                        const config = getStatusConfig(selectedOrder.status);
+                        return (
+                          <View style={[styles.statusBadge, { backgroundColor: config.bg }]}>
+                            <Text style={[styles.statusText, { color: config.color }]}>
+                              {config.label}
+                            </Text>
+                          </View>
+                        );
+                      })()}
                     </View>
+                    {selectedOrder.deliveryStatus && (
+                      <View style={styles.modalRow}>
+                        <Text style={styles.modalLabel}>Delivery:</Text>
+                        {(() => {
+                          const deliveryConfig = getDeliveryStatusConfig(selectedOrder.deliveryStatus);
+                          if (!deliveryConfig) return null;
+                          return (
+                            <View style={[styles.statusBadge, { backgroundColor: deliveryConfig.bg }]}>
+                              <Ionicons name={deliveryConfig.icon as any} size={12} color={deliveryConfig.color} />
+                              <Text style={[styles.statusText, { color: deliveryConfig.color }]}>
+                                {deliveryConfig.label}
+                              </Text>
+                            </View>
+                          );
+                        })()}
+                      </View>
+                    )}
                     {selectedOrder.distributionId && (
                       <View style={styles.modalRow}>
                         <Text style={styles.modalLabel}>Distribution:</Text>
@@ -639,6 +756,62 @@ export default function OrdersScreen() {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* Delivery Status Filter Modal */}
+      <Modal
+        animationType="fade"
+        transparent={true}
+        visible={deliveryFilterModalVisible}
+        onRequestClose={() => setDeliveryFilterModalVisible(false)}
+        statusBarTranslucent={true}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setDeliveryFilterModalVisible(false)}
+        >
+          <View style={styles.simpleModalContent}>
+            <View style={styles.simpleModalHeader}>
+              <Text style={styles.simpleModalTitle}>Filter by Delivery Status</Text>
+              <TouchableOpacity onPress={() => setDeliveryFilterModalVisible(false)}>
+                <Ionicons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 400 }}>
+              <TouchableOpacity
+                style={[styles.simpleModalListItem, filterDeliveryStatus === 'all' && styles.simpleModalListItemActive]}
+                onPress={() => {
+                  setFilterDeliveryStatus('all');
+                  setDeliveryFilterModalVisible(false);
+                }}
+              >
+                <Text style={[styles.simpleModalItemText, filterDeliveryStatus === 'all' && styles.simpleModalItemTextActive]}>
+                  All Delivery Statuses
+                </Text>
+                {filterDeliveryStatus === 'all' && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
+              </TouchableOpacity>
+              {Object.entries(deliveryStatusConfig).map(([key, config]) => (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.simpleModalListItem, filterDeliveryStatus === key && styles.simpleModalListItemActive]}
+                  onPress={() => {
+                    setFilterDeliveryStatus(key);
+                    setDeliveryFilterModalVisible(false);
+                  }}
+                >
+                  <View style={styles.deliveryFilterItemRow}>
+                    <Ionicons name={config.icon as any} size={18} color={config.color} />
+                    <Text style={[styles.simpleModalItemText, styles.deliveryFilterText, filterDeliveryStatus === key && styles.simpleModalItemTextActive]}>
+                      {config.label}
+                    </Text>
+                  </View>
+                  {filterDeliveryStatus === key && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -667,7 +840,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tabsWrapper: {
-    marginTop: 16,
+    backgroundColor: '#f5f7fa',
+    paddingTop: 12,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e8ecf4',
   },
   tabsContainer: {
     paddingHorizontal: 16,
@@ -681,14 +858,12 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     backgroundColor: '#fff',
     gap: 6,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#e8ecf4',
   },
   activeTab: {
     backgroundColor: '#d32f2f',
+    borderColor: '#d32f2f',
   },
   tabText: {
     fontSize: 13,
@@ -754,6 +929,22 @@ const styles = StyleSheet.create({
   },
   distFilterBtnActive: {
     backgroundColor: '#d32f2f',
+  },
+  activeFiltersRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 12,
+  },
+  deliveryFilterItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  deliveryFilterText: {
+    flex: 1,
+    flexShrink: 1,
   },
   activeFilterContainer: {
     flexDirection: 'row',
@@ -946,6 +1137,7 @@ const styles = StyleSheet.create({
   ordersList: {
     padding: 16,
     paddingBottom: 100,
+    flexGrow: 1,
   },
   orderCard: {
     backgroundColor: '#fff',
@@ -1047,10 +1239,28 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#f0f2f5',
   },
+  footerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
   totalAmount: {
     fontSize: 18,
     fontWeight: '800',
     color: '#d32f2f',
+  },
+  deliveryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  deliveryText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   actionBtns: {
     flexDirection: 'row',
@@ -1070,14 +1280,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffebee',
   },
   emptyState: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
+    minHeight: 300,
   },
   emptyText: {
     fontSize: 16,
     color: '#999',
     marginTop: 12,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
   // Modal Styles
   modalOverlay: {

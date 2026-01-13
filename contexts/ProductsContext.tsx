@@ -46,27 +46,45 @@ export const ProductsProvider = ({ children }: { children: ReactNode }) => {
                 return;
             }
 
-            // Build query
-            let query = supabase
-                .from('products')
-                .select('*')
-                .eq('is_active', true);
+            // Fetch all products with pagination to avoid Supabase 1000 row limit
+            let allData: any[] = [];
+            let from = 0;
+            const pageSize = 1000;
+            let hasMore = true;
 
-            // Filter by distribution if one is selected
-            if (selectedDistribution) {
-                query = query.eq('distribution_id', selectedDistribution.id);
+            while (hasMore) {
+                // Build query
+                let query = supabase
+                    .from('products')
+                    .select('*')
+                    .eq('is_active', true);
+
+                // Filter by distribution if one is selected
+                if (selectedDistribution) {
+                    query = query.eq('distribution_id', selectedDistribution.id);
+                }
+
+                const { data, error } = await query
+                    .order('name')
+                    .range(from, from + pageSize - 1);
+
+                if (error) {
+                    // if error and we have cached data, we are fine, otherwise...
+                    if (!cachedProducts) return;
+                    break;
+                }
+
+                if (data && data.length > 0) {
+                    allData = [...allData, ...data];
+                    from += pageSize;
+                    hasMore = data.length === pageSize;
+                } else {
+                    hasMore = false;
+                }
             }
 
-            const { data, error } = await query.order('name');
-
-            if (error) {
-                // if error and we have cached data, we are fine, otherwise...
-                if (!cachedProducts) 
-                return;
-            }
-
-            if (data) {
-                const mappedProducts: Product[] = data.map((product) => ({
+            if (allData.length > 0) {
+                const mappedProducts: Product[] = allData.map((product) => ({
                     id: product.id,
                     name: product.name,
                     code: product.product_code,

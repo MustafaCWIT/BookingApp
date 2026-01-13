@@ -19,7 +19,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAdmin, AdminSalesman, AdminDistribution } from '../../contexts/AdminContext';
-import { LoadingOverlay } from '../../components/LoadingOverlay';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import Papa from 'papaparse';
@@ -642,7 +641,6 @@ export default function SalesmenScreen() {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#d32f2f" translucent={false} />
-      <LoadingOverlay visible={!loading && (loadingSalesmen || isDeleting || isAdding || isImporting)} />
       <LinearGradient colors={['#d32f2f', '#b71c1c']} style={[styles.header, { paddingTop: insets.top }]}>
         {selectionMode ? (
           <View style={styles.selectionHeader}>
@@ -855,6 +853,7 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     paddingBottom: 100,
+    flexGrow: 1,
   },
   salesmanCard: {
     backgroundColor: '#fff',
@@ -1006,6 +1005,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   emptyState: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 60,
@@ -1014,6 +1014,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#999',
     marginTop: 12,
+    textAlign: 'center',
   },
   modalOverlay: {
     flex: 1,

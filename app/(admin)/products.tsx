@@ -1223,7 +1223,7 @@ export default function ProductsScreen() {
                     setFilterDistModalVisible(false);
                   }}
                 >
-                  <Text style={[styles.modalItemText, filterDistributionId === dist.id && styles.modalItemTextActive]}>
+                  <Text style={[styles.modalItemText, styles.modalItemTextFlex, filterDistributionId === dist.id && styles.modalItemTextActive]}>
                     {dist.name}
                   </Text>
                   {filterDistributionId === dist.id && <Ionicons name="checkmark" size={20} color="#d32f2f" />}
@@ -1789,6 +1789,9 @@ const styles = StyleSheet.create({
   modalItemText: {
     fontSize: 16,
     color: '#333',
+  },
+  modalItemTextFlex: {
+    flex: 1,
   },
   modalItemTextActive: {
     color: '#d32f2f',

@@ -68,7 +68,11 @@
       "typedRoutes": true
     },
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": {
+        "projectId": "10c4251e-62c3-4ead-8425-92c78b01c1fa"
+      }
+    },
+    "owner": "mustafacwit"
   }
 }

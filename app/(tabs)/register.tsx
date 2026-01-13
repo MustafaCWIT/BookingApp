@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
     View,
     Text,
@@ -33,14 +33,14 @@ import { useRef } from 'react'; const RegisterScreen = () => {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const [showRegisterForm, setShowRegisterForm] = useState(false);
-    const { addStore, updateStore, deleteStore, getRegisteredStores, refreshStores, loading: storesLoading } = useStores();
+    const { addStore, updateStore, deleteStore, getRegisteredStores, refreshStores, loading: storesLoading, stores } = useStores();
     const [editingStore, setEditingStore] = useState<Store | null>(null);
     const [distributionModalVisible, setDistributionModalVisible] = useState(false);
-    const registeredStores = getRegisteredStores();
+    const registeredStores = useMemo(() => getRegisteredStores(), [stores]);
 
     // ... existing code ...
 
-    const handleEdit = (store: Store) => {
+    const handleEdit = useCallback((store: Store) => {
         setEditingStore(store);
         setStoreName(store.name);
         setCustomerName(store.customerName || '');
@@ -57,9 +57,9 @@ import { useRef } from 'react'; const RegisterScreen = () => {
         setDistError('');
 
         setShowRegisterForm(true);
-    };
+    }, []);
 
-    const handleDelete = (storeId: string, storeName: string) => {
+    const handleDelete = useCallback((storeId: string, storeName: string) => {
         Alert.alert(
             'Delete Store',
             `Are you sure you want to delete "${storeName}"?`,
@@ -79,7 +79,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                 },
             ]
         );
-    };
+    }, [deleteStore]);
 
     const [storeName, setStoreName] = useState('');
     const [customerName, setCustomerName] = useState('');

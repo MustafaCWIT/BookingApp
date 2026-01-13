@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -37,10 +37,10 @@ const ExportScreen = () => {
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
 
   // Get only unexported orders
-  const unexportedOrders = getUnexportedOrders();
+  const unexportedOrders = useMemo(() => getUnexportedOrders(), [orders]);
   const hasAnyOrders = orders.length > 0;
 
-  const formatCurrency = (amount: number) => `Rs ${amount.toLocaleString()}`;
+  const formatCurrency = useCallback((amount: number) => `Rs ${amount.toLocaleString()}`, []);
 
   const formatDate = (date: Date) => {
     return date.toLocaleDateString('en-GB', {
@@ -60,12 +60,14 @@ const ExportScreen = () => {
   };
 
   // Calculate summary stats from unexported orders only
-  const totalOrders = unexportedOrders.length;
-  const totalStores = new Set(unexportedOrders.map(o => o.storeName)).size;
-  const totalItems = unexportedOrders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
-  const grandTotal = unexportedOrders.reduce((sum, o) => sum + o.totalAmount, 0);
-  const approvedOrders = unexportedOrders.filter(o => o.status === 'approved').length;
-  const pendingOrders = unexportedOrders.filter(o => o.status === 'pending').length;
+  const { totalOrders, totalStores, totalItems, grandTotal, approvedOrders, pendingOrders } = useMemo(() => ({
+    totalOrders: unexportedOrders.length,
+    totalStores: new Set(unexportedOrders.map(o => o.storeName)).size,
+    totalItems: unexportedOrders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0),
+    grandTotal: unexportedOrders.reduce((sum, o) => sum + o.totalAmount, 0),
+    approvedOrders: unexportedOrders.filter(o => o.status === 'approved').length,
+    pendingOrders: unexportedOrders.filter(o => o.status === 'pending').length,
+  }), [unexportedOrders]);
 
   const generateSQL = () => {
     const sqlStatements: string[] = [];
@@ -298,7 +300,7 @@ const ExportScreen = () => {
     </View>
   );
 
-  const renderOrderCard = ({ item }: { item: Order }) => {
+  const renderOrderCard = useCallback(({ item }: { item: Order }) => {
     const config = getStatusConfig(item.status);
     const isExpanded = expandedOrder === item.id;
 
@@ -383,7 +385,7 @@ const ExportScreen = () => {
         )}
       </TouchableOpacity>
     );
-  };
+  }, [expandedOrder, distributions, formatCurrency]);
 
   return (
     <View style={styles.container}>

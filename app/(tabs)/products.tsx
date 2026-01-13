@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -75,21 +75,21 @@ const ProductSelectionScreen = () => {
     });
   }, [storeModalVisible, cartVisible, navigation]);
 
-  const filteredStores = stores.filter(store =>
+  const filteredStores = useMemo(() => stores.filter(store =>
     store.name.toLowerCase().includes(storeSearch.trim().toLowerCase()) ||
     store.address.toLowerCase().includes(storeSearch.trim().toLowerCase())
-  );
+  ), [stores, storeSearch]);
 
-  const filteredProducts = products.filter(product => {
+  const filteredProducts = useMemo(() => products.filter(product => {
     const matchesSearch = product.name.toLowerCase().includes(productSearch.trim().toLowerCase()) ||
       product.code.toLowerCase().includes(productSearch.trim().toLowerCase());
     const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
     return matchesSearch && matchesCategory;
-  });
+  }), [products, productSearch, selectedCategory]);
 
-  const formatCurrency = (amount: number) => `Rs ${amount.toLocaleString()}`;
+  const formatCurrency = useCallback((amount: number) => `Rs ${amount.toLocaleString()}`, []);
 
-  const updateCart = (product: Product, delta: number) => {
+  const updateCart = useCallback((product: Product, delta: number) => {
     const currentQuantity = getCartItemQuantity(product.id);
     const newQuantity = currentQuantity + delta;
 
@@ -106,10 +106,10 @@ const ProductSelectionScreen = () => {
       Animated.timing(cartAnimation, { toValue: 1, duration: 100, useNativeDriver: true }),
       Animated.timing(cartAnimation, { toValue: 0, duration: 100, useNativeDriver: true }),
     ]).start();
-  };
+  }, [getCartItemQuantity, removeFromCart, addToCart, updateCartItem, cartAnimation]);
 
   const cartTotal = getCartTotal();
-  const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartItemsCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
   const [isCheckingLocation, setIsCheckingLocation] = useState(false);
 
   const createOrder = async (locationVerified: boolean = false) => {
@@ -456,7 +456,7 @@ const ProductSelectionScreen = () => {
     </Modal>
   );
 
-  const renderProductCard = ({ item }: { item: Product }) => {
+  const renderProductCard = useCallback(({ item }: { item: Product }) => {
     const quantity = getCartItemQuantity(item.id);
     const isInCart = quantity > 0;
 
@@ -508,7 +508,7 @@ const ProductSelectionScreen = () => {
         </View>
       </View>
     );
-  };
+  }, [getCartItemQuantity, formatCurrency, updateCart]);
 
   const renderCartModal = () => (
     <Modal

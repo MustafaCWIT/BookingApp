@@ -36,7 +36,8 @@ import { useRef } from 'react'; const RegisterScreen = () => {
     const { addStore, updateStore, deleteStore, getRegisteredStores, refreshStores, loading: storesLoading, stores } = useStores();
     const [editingStore, setEditingStore] = useState<Store | null>(null);
     const [distributionModalVisible, setDistributionModalVisible] = useState(false);
-    const registeredStores = useMemo(() => getRegisteredStores(), [stores]);
+    const { distributions, selectedDistribution, selectDistribution, loading: distsLoading } = useDistributions();
+    const registeredStores = useMemo(() => getRegisteredStores(), [stores, selectedDistribution]);
 
     // ... existing code ...
 
@@ -96,8 +97,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
     const [storeImage, setStoreImage] = useState<string | null>(null);
     const [isUploading, setIsUploading] = useState(false);
 
-    // Distribution State
-    const { distributions, selectedDistribution, selectDistribution, loading: distsLoading } = useDistributions();
+    // Distribution State (hook called above near other hooks)
     const loading = storesLoading || distsLoading || isSubmitting || isUploading;
     const [selectedDistId, setSelectedDistId] = useState<string | null>(null);
     const [distModalVisible, setDistModalVisible] = useState(false);
@@ -133,7 +133,30 @@ import { useRef } from 'react'; const RegisterScreen = () => {
         Alert.alert(title, message, wrappedButtons);
     };
 
-    const pickImage = async () => {
+    const takePhoto = async () => {
+        try {
+            // Request camera permissions
+            const { status } = await ImagePicker.requestCameraPermissionsAsync();
+            if (status !== 'granted') {
+                Alert.alert('Permission needed', 'Please grant permission to access your camera.');
+                return;
+            }
+
+            const result = await ImagePicker.launchCameraAsync({
+                allowsEditing: true,
+                aspect: [4, 3],
+                quality: 0.5, // Compress for faster upload
+            });
+
+            if (!result.canceled) {
+                setStoreImage(result.assets[0].uri);
+            }
+        } catch (error) {
+            Alert.alert('Error', 'Failed to take photo');
+        }
+    };
+
+    const pickImageFromGallery = async () => {
         try {
             // Request permissions
             const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -155,6 +178,18 @@ import { useRef } from 'react'; const RegisterScreen = () => {
         } catch (error) {
             Alert.alert('Error', 'Failed to pick image');
         }
+    };
+
+    const showImagePickerOptions = () => {
+        Alert.alert(
+            'Add Store Photo',
+            'Choose an option',
+            [
+                { text: 'Take Photo', onPress: takePhoto },
+                { text: 'Choose from Gallery', onPress: pickImageFromGallery },
+                { text: 'Cancel', style: 'cancel' },
+            ]
+        );
     };
 
     const uploadImage = async (uri: string) => {
@@ -599,7 +634,6 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                             {isLoadingLocation ? (
                                 <View style={styles.locationLoading}>
                                     <ActivityIndicator size="large" color="#1a73e8" />
-                                    <Text style={styles.locationLoadingText}>Capturing your location...</Text>
                                 </View>
                             ) : locationError ? (
                                 <View style={styles.locationError}>
@@ -688,7 +722,7 @@ import { useRef } from 'react'; const RegisterScreen = () => {
                                 <Text style={styles.cardTitle}>Store Image</Text>
                             </View>
 
-                            <TouchableOpacity style={styles.imagePickerBtn} onPress={pickImage}>
+                            <TouchableOpacity style={styles.imagePickerBtn} onPress={showImagePickerOptions}>
                                 {storeImage ? (
                                     <View style={styles.imagePreviewContainer}>
                                         <Image source={{ uri: storeImage }} style={styles.imagePreview} />

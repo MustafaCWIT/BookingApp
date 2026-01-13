@@ -26,6 +26,7 @@ interface StoresContextType {
     getRegisteredStores: () => Store[];
     loading: boolean;
     refreshStores: () => Promise<void>;
+    stores: Store[];
 }
 
 const StoresContext = createContext<StoresContextType | undefined>(undefined);
@@ -280,6 +281,7 @@ export const StoresProvider = ({ children }: { children: ReactNode }) => {
                 getRegisteredStores,
                 loading,
                 refreshStores,
+                stores,
             }}
         >
             {children}
